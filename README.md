@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <img src="assets/icon/sakto_logo_transparent.png" alt="Sakto Logo" width="84" />
+  <img src="assets/icon/sakto_logo_transparent.png" alt="Sakto Logo" width="210" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kemeno01/Sakto/releases/latest">
-    <img src="https://img.shields.io/github/v/release/Kemeno01/Sakto?label=Download%20Latest%20APK&color=7B4DEB&style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
+  <a href="https://github.com/Kemeno01/Sakto/releases">
+    <img src="https://img.shields.io/badge/Download-Sakto%20APK%20(Android)-7B4DEB?style=for-the-badge&logo=android&logoColor=white" alt="Download Sakto APK" />
   </a>
   <img src="https://img.shields.io/badge/Currency-PHP%20%E2%82%B1-D99B00?style=for-the-badge" alt="Currency PHP" />
   <img src="https://img.shields.io/badge/Mode-Offline%20%2B%20Cloud%20Sync-2D1B69?style=for-the-badge" alt="Offline and Cloud Sync" />
@@ -49,13 +49,13 @@ flowchart LR
 
 ## Download & Install (Android)
 
-Sakto is available as a signed Android APK directly from [**GitHub Releases**](https://github.com/Kemeno01/Sakto/releases/latest).
+Sakto is available as a signed Android APK directly from [**GitHub Releases**](https://github.com/Kemeno01/Sakto/releases).
 
 <table>
   <tr>
     <td align="center" width="25%">
       <b>Step 1</b><br/>
-      Open <a href="https://github.com/Kemeno01/Sakto/releases/latest"><b>Latest Release</b></a> on your Android phone.
+      Open <a href="https://github.com/Kemeno01/Sakto/releases"><b>GitHub Releases</b></a> on your Android phone.
     </td>
     <td align="center" width="25%">
       <b>Step 2</b><br/>
@@ -251,5 +251,5 @@ Sakto is built with care by a dedicated three-person team focused on making ever
 </p>
 
 <p align="center">
-  <sub>Made for everyday Philippine Peso budgeting · <a href="https://github.com/Kemeno01/Sakto/releases/latest">Download Sakto for Android</a></sub>
+  <sub>Made for everyday Philippine Peso budgeting · <a href="https://github.com/Kemeno01/Sakto/releases">Download Sakto for Android</a></sub>
 </p>
