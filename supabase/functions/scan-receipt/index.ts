@@ -35,6 +35,27 @@ const MODELS = [
   "gemini-2.5-flash-lite",
 ];
 
+// Simple per-IP sliding-window rate limiter to protect Gemini quota.
+const WINDOW_MS = 60 * 60 * 1000;
+const MAX_SCANS_PER_WINDOW = 30;
+const rateBuckets = new Map<string, number[]>();
+
+function isRateLimited(req: Request): boolean {
+  const ip =
+    req.headers.get("cf-connecting-ip") ??
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "unknown";
+  const now = Date.now();
+  const recent = (rateBuckets.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  if (recent.length >= MAX_SCANS_PER_WINDOW) {
+    rateBuckets.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  rateBuckets.set(ip, recent);
+  return false;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -42,6 +63,12 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {
       status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  if (isRateLimited(req)) {
+    return new Response(JSON.stringify({ error: "Too many scans right now. Please wait a bit and try again." }), {
+      status: 429,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }

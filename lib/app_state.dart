@@ -5,6 +5,7 @@ class AppState extends ChangeNotifier {
   String get today => dkey(now);
   late String activeDay = today;
   double cash = 0; int nid = 1, tn = 0;
+  Map<String, double> wallets = {for (final w in kWallets) w: 0.0};
   List<Item> items = []; List<String> buckets = []; Map<String, int> tc = {};
   Map<String, double> bcash = {};
   Map<String, SplitCfg> sp = {}; List<Income> inc = []; Map<String, HistDay> hist = {};
@@ -22,6 +23,7 @@ class AppState extends ChangeNotifier {
 
   static const _pkey = 'sakto-profile-v1';
   String? accountId, userName, userEmail, avatarUrl; String authMode = 'local'; bool dark = false;
+  bool hideAmounts = false; bool billReminders = true;
   String? lastModifiedIso, lastSyncIso;
   bool pendingCloudSync = false;
   String syncStatus = 'idle'; // idle | syncing | synced | offline
@@ -34,14 +36,14 @@ class AppState extends ChangeNotifier {
       await (await SharedPreferences.getInstance()).setString(_pkey,
           jsonEncode({
             'id': accountId, 'name': userName, 'email': userEmail, 'avatar': avatarUrl,
-            'mode': authMode, 'dark': dark,
+            'mode': authMode, 'dark': dark, 'hideAmounts': hideAmounts, 'billReminders': billReminders,
             'gcashName': gcashName, 'gcashNumber': gcashNumber, 'mayaNumber': mayaNumber,
           }));
     } catch (_) {}
   }
   void _prof(VoidCallback f) { f(); saveProfile(); notifyListeners(); }
   void _clearActive() {
-    cash = 0; nid = 1; tn = 0; items = []; buckets = []; tc = {}; bcash = {}; sp = {};
+    cash = 0; wallets = {for (final w in kWallets) w: 0.0}; nid = 1; tn = 0; items = []; buckets = []; tc = {}; bcash = {}; sp = {};
     sel = {}; splitTag = null; savedListIndex = null; savedListDay = null;
     listQuery = ''; listSort = 'default';
   }
@@ -61,6 +63,16 @@ class AppState extends ChangeNotifier {
   }
   void rename(String n) => _prof(() => userName = n);
   void setDark(bool v) => _prof(() => dark = v);
+  void toggleHideAmounts() => _prof(() => hideAmounts = !hideAmounts);
+  Future<void> setBillReminders(bool v) async {
+    if (v) await requestBillReminderPermission();
+    _prof(() => billReminders = v);
+    await syncBillReminders(bills, enabled: billReminders);
+  }
+  double get totalWallets => wallets.values.fold(0.0, (a, v) => a + v);
+  double walletSpent(String w) => checked.where((i) => i.wallet == w).fold(0.0, (a, i) => a + myAmt(i));
+  double walletLeft(String w) => (wallets[w] ?? 0) - walletSpent(w);
+  bool get hasExtraWallets => kWallets.where((w) => w != 'Cash').any((w) => (wallets[w] ?? 0) > 0 || walletSpent(w) > 0);
   Future<void> clearProfile({bool erase = false}) async {
     _syncTimer?.cancel();
     _syncTimer = null;
@@ -133,7 +145,7 @@ class AppState extends ChangeNotifier {
 
   Map<String, dynamic> toJson() => {
     'updatedAt': lastModifiedIso,
-    'activeDay': activeDay, 'cash': cash, 'nid': nid, 'tn': tn, 'nbid': nbid, 'buckets': buckets, 'tc': tc, 'bcash': bcash,
+    'activeDay': activeDay, 'cash': cash, 'wallets': wallets, 'nid': nid, 'tn': tn, 'nbid': nbid, 'buckets': buckets, 'tc': tc, 'bcash': bcash,
     'savedListIndex': savedListIndex, 'savedListDay': savedListDay,
     'savedFriends': savedFriends, 'personPhotos': personPhotos, 'tagTemplates': tagTemplates,
     'gcashName': gcashName, 'gcashNumber': gcashNumber, 'mayaNumber': mayaNumber,
@@ -152,6 +164,8 @@ class AppState extends ChangeNotifier {
         accountId = m['id'] as String?;
         userName = m['name'] as String?; userEmail = m['email'] as String?; avatarUrl = m['avatar'] as String?;
         authMode = (m['mode'] as String?) ?? 'local'; dark = m['dark'] == true;
+        hideAmounts = m['hideAmounts'] == true;
+        billReminders = m['billReminders'] != false;
         gcashName = (m['gcashName'] as String?) ?? '';
         gcashNumber = (m['gcashNumber'] as String?) ?? '';
         mayaNumber = (m['mayaNumber'] as String?) ?? '';
@@ -166,6 +180,14 @@ class AppState extends ChangeNotifier {
     lastModifiedIso = j['updatedAt'] as String?;
     activeDay = (j['activeDay'] as String?) ?? today;
     cash = (j['cash'] as num?)?.toDouble() ?? 0;
+    final rawWallets = j['wallets'] as Map?;
+    wallets = {for (final w in kWallets) w: 0.0};
+    if (rawWallets != null) {
+      rawWallets.forEach((k, v) { wallets[k as String] = (v as num).toDouble(); });
+      cash = totalWallets;
+    } else {
+      wallets['Cash'] = cash;
+    }
     nid = (j['nid'] as int?) ?? 1;
     tn = (j['tn'] as int?) ?? 0;
     buckets = ((j['buckets'] as List?) ?? []).cast<String>();
@@ -312,6 +334,7 @@ class AppState extends ChangeNotifier {
       await resolveCloudSnapshot(cloud);
     }
     if (rolloverIfNeeded()) await save(allPartitions: true);
+    syncBillReminders(bills, enabled: billReminders);
     notifyListeners();
   }
   bool get hasSavedActiveList =>
@@ -320,7 +343,7 @@ class AppState extends ChangeNotifier {
   bool isUnsettledSplit(String b) => isSplit(b) && checked.any((i) => i.bucket == b) && !isTagSettled(b);
 
   List<HRow> _toHRows(Iterable<Item> src) => src
-      .map((i) => HRow(i.name + (i.qty > 1 ? ' ×${i.qty}' : ''), i.amt, i.bucket, myAmt(i), sp[i.bucket]?.mode != null))
+      .map((i) => HRow(i.name + (i.qty > 1 ? ' ×${i.qty}' : ''), i.amt, i.bucket, myAmt(i), sp[i.bucket]?.mode != null, i.wallet))
       .toList();
 
   void _resetClearedSplitConfigs() {
@@ -497,36 +520,53 @@ class AppState extends ChangeNotifier {
   String get currentYm => today.substring(0, 7);
   List<RecurringBill> get dueBills =>
       bills.where((b) => !b.isPaidFor(currentYm)).toList()..sort((a, b) => a.dayOfMonth.compareTo(b.dayOfMonth));
-  void addBill(String name, double amt, String bucket, int dayOfMonth) => mut(() {
-    bills.add(RecurringBill(nbid++, name.trim(), amt, bucket.trim(), dayOfMonth: dayOfMonth.clamp(1, 31)));
-  });
-  void editBill(RecurringBill b, String name, double amt, String bucket, int dayOfMonth) => mut(() {
-    b.name = name.trim();
-    b.amt = amt;
-    b.bucket = bucket.trim();
-    b.dayOfMonth = dayOfMonth.clamp(1, 31);
-  });
-  void deleteBill(RecurringBill b) => mut(() => bills.remove(b));
-  void restoreBill(RecurringBill b, int index) => mut(() {
-    if (bills.contains(b)) return;
-    bills.insert(index.clamp(0, bills.length), b);
-  });
-  void logBillForCurrentMonth(RecurringBill b, {bool checked = true}) => mut(() {
+  void addBill(String name, double amt, String bucket, int dayOfMonth) {
+    mut(() {
+      bills.add(RecurringBill(nbid++, name.trim(), amt, bucket.trim(), dayOfMonth: dayOfMonth.clamp(1, 31)));
+    });
+    if (billReminders) {
+      requestBillReminderPermission().then((_) => syncBillReminders(bills, enabled: billReminders));
+    }
+  }
+  void editBill(RecurringBill b, String name, double amt, String bucket, int dayOfMonth) {
+    mut(() {
+      b.name = name.trim();
+      b.amt = amt;
+      b.bucket = bucket.trim();
+      b.dayOfMonth = dayOfMonth.clamp(1, 31);
+    });
+    syncBillReminders(bills, enabled: billReminders);
+  }
+  void deleteBill(RecurringBill b) {
+    mut(() => bills.remove(b));
+    syncBillReminders(bills, enabled: billReminders);
+  }
+  void restoreBill(RecurringBill b, int index) {
+    mut(() {
+      if (bills.contains(b)) return;
+      bills.insert(index.clamp(0, bills.length), b);
+    });
+    syncBillReminders(bills, enabled: billReminders);
+  }
+  void logBillForCurrentMonth(RecurringBill b, {bool checked = true, String wallet = 'Cash'}) => mut(() {
     if (!buckets.contains(b.bucket)) { buckets.add(b.bucket); tc[b.bucket] = tn++; }
-    items.add(Item(nid++, b.name, b.amt, b.bucket, checked: checked));
+    items.add(Item(nid++, b.name, b.amt, b.bucket, checked: checked, wallet: wallet));
     b.lastPaidMonth = currentYm;
   });
   void toggleBillPaid(RecurringBill b) => mut(() {
     b.lastPaidMonth = b.isPaidFor(currentYm) ? null : currentYm;
   });
-  void saveItem(Item i, String name, double price, int qty) => mut(() { i.name = name; i.price = price; i.qty = qty; });
-  void addItem(String name, double price, int qty, String bucket) => mut(() {
-    items.add(Item(nid++, name, price, bucket, qty: qty));
+  void saveItem(Item i, String name, double price, int qty, {String? wallet}) => mut(() {
+    i.name = name; i.price = price; i.qty = qty;
+    if (wallet != null) i.wallet = wallet;
+  });
+  void addItem(String name, double price, int qty, String bucket, {bool checked = false, String wallet = 'Cash'}) => mut(() {
+    items.add(Item(nid++, name, price, bucket, qty: qty, checked: checked, wallet: wallet));
     if (tab != 1 && tab != 2) { tab = 1; sel = {}; }
   });
-  void addScannedItems(List<(String, double, int)> list, String bucket, {bool checked = true, double discount = 0, double fee = 0}) => mut(() {
+  void addScannedItems(List<(String, double, int)> list, String bucket, {bool checked = true, double discount = 0, double fee = 0, String wallet = 'Cash'}) => mut(() {
     for (final (name, price, qty) in list) {
-      items.add(Item(nid++, name, price, bucket, qty: qty, checked: checked));
+      items.add(Item(nid++, name, price, bucket, qty: qty, checked: checked, wallet: wallet));
     }
     if (discount > 0) spOf(bucket).disc += discount;
     if (fee > 0) spOf(bucket).fee += fee;
@@ -559,10 +599,19 @@ class AppState extends ChangeNotifier {
     if (splitTag == b) splitTag = null;
   });
 
-  void saveCash(double v) => mut(() { if (v > cash) { inc.add(Income(today, v - cash, cat: 'Cash top-up')); _dirtyInc = true; } cash = v; });
-  void addIncome(double amt, {String cat = 'Allowance', String note = '', String? date, bool addToCash = true}) => mut(() {
-    inc.add(Income(date ?? today, amt, cat: cat, note: note.trim()));
-    if (addToCash) cash += amt;
+  void saveCash(double v) => saveWallet('Cash', v);
+  void saveWallet(String w, double v) => mut(() {
+    final prev = wallets[w] ?? 0;
+    if (v > prev) { inc.add(Income(today, v - prev, cat: 'Cash top-up', wallet: w)); _dirtyInc = true; }
+    wallets[w] = v;
+    cash = totalWallets;
+  });
+  void addIncome(double amt, {String cat = 'Allowance', String note = '', String? date, bool addToCash = true, String wallet = 'Cash'}) => mut(() {
+    inc.add(Income(date ?? today, amt, cat: cat, note: note.trim(), wallet: wallet));
+    if (addToCash) {
+      wallets[wallet] = (wallets[wallet] ?? 0) + amt;
+      cash = totalWallets;
+    }
     _dirtyInc = true;
   });
   void editIncome(Income item, double amt, String cat, String note, String date) => mut(() {

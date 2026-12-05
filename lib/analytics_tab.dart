@@ -55,15 +55,15 @@ class StatsPage extends StatelessWidget {
             cardBox(Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Income', style: ts(10, c: kMut)),
-                Text(fmt(incTotal), style: ts(13, w: w7, c: kGreen), overflow: TextOverflow.ellipsis),
+                Text(fmtMask(incTotal), style: ts(13, w: w7, c: kGreen), overflow: TextOverflow.ellipsis),
               ])),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Expenses', style: ts(10, c: kMut)),
-                Text(fmt(expTotal), style: ts(13, w: w7), overflow: TextOverflow.ellipsis),
+                Text(fmtMask(expTotal), style: ts(13, w: w7), overflow: TextOverflow.ellipsis),
               ])),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Text('Net', style: ts(10, c: kMut)),
-                Text('${net > 0 ? '+' : ''}${fmt(net)}', style: ts(14, w: w7, c: net >= 0 ? kGreen : kWr), overflow: TextOverflow.ellipsis),
+                Text('${net > 0 && !app.hideAmounts ? '+' : ''}${fmtMask(net)}', style: ts(14, w: w7, c: net >= 0 ? kGreen : kWr), overflow: TextOverflow.ellipsis),
               ])),
             ]), p: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
           ],
@@ -76,7 +76,7 @@ class StatsPage extends StatelessWidget {
           gap(14),
           cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Total ${ex ? 'expenses' : 'income'} · $n day${n > 1 ? 's' : ''}', style: ts(11, c: kMut)),
-            Text(fmt(T), style: ts(30, w: FontWeight.w800)),
+            Text(fmtMask(T), style: ts(30, w: FontWeight.w800)),
             Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (app.cmp)
                 (ch == null
@@ -227,7 +227,7 @@ class BarsPainter extends CustomPainter {
     c.drawLine(Offset(8, base), Offset(s.width - 8, base), Paint()..color = kLn..strokeWidth = 1);
     for (var k = 0; k < bars.length; k++) {
       final h = math.max(bars[k].v / mx * (base - 12), 2.0), x = 10 + k * gapW + (gapW - bw) / 2;
-      if (bars[k].v > 0) c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, base - h, bw, h), const Radius.circular(3)), Paint()..color = k == top ? kPr : const Color(0xFFCFC2FF));
+      if (bars[k].v > 0) c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, base - h, bw, h), const Radius.circular(3)), Paint()..color = k == top ? kPr : (isDark ? const Color(0xFF3E355E) : const Color(0xFFCFC2FF)));
       if (k % every == 0) {
         final tp = TextPainter(text: TextSpan(text: bars[k].label, style: TextStyle(fontSize: 9, color: kMut)), textDirection: TextDirection.ltr)..layout();
         tp.paint(c, Offset(x + bw / 2 - tp.width / 2, base + 6));
@@ -282,7 +282,7 @@ class RangeSheet extends StatelessWidget {
           InkWell(onTap: () => e.key == 'custom' ? app.ui(() => rg.preset = 'custom') : app.setPreset(e.key), borderRadius: BorderRadius.circular(18),
               child: Container(height: 40, padding: const EdgeInsets.symmetric(horizontal: 16), alignment: Alignment.center,
                   decoration: BoxDecoration(color: rg.preset == e.key ? kSel : kCard, borderRadius: BorderRadius.circular(20), border: Border.all(color: rg.preset == e.key ? kPr : kLn, width: rg.preset == e.key ? 2 : 1)),
-                  child: Text(e.value, style: ts(12, w: w7, c: rg.preset == e.key ? const Color(0xFF5B2FD0) : kInk)))),
+                  child: Text(e.value, style: ts(12, w: w7, c: rg.preset == e.key ? kPrText : kInk)))),
       ]),
       gap(16),
       Row(children: [dateBox('From', rg.from, true), const SizedBox(width: 10), dateBox('To', rg.to, false)]),
@@ -311,6 +311,7 @@ class _AddIncomeState extends State<AddIncomeSheet> {
   late final noteC = TextEditingController(text: widget.existing?.note ?? '');
   late String cat = widget.existing?.cat ?? 'Allowance';
   late String date = widget.existing?.d ?? app.today;
+  late String wallet = widget.existing?.wallet ?? 'Cash';
   bool addToCash = true;
 
   @override
@@ -362,11 +363,15 @@ class _AddIncomeState extends State<AddIncomeSheet> {
         gap(10),
         cardBox(
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Expanded(child: Text('Also add to Cash on hand', style: ts(13, w: w6))),
+              Expanded(child: Text('Add to wallet balance', style: ts(13, w: w6))),
               Switch(value: addToCash, activeThumbColor: Colors.white, activeTrackColor: kPr, onChanged: (v) => setState(() => addToCash = v)),
             ]),
             color: kBg,
             p: const EdgeInsets.symmetric(horizontal: 12, vertical: 2)),
+        if (addToCash) ...[
+          label('Wallet'),
+          walletPicker(wallet, (v) => setState(() => wallet = v)),
+        ],
       ],
       gap(14),
       bigBtn(editing ? 'Save changes' : 'Save income', () {
@@ -376,7 +381,7 @@ class _AddIncomeState extends State<AddIncomeSheet> {
           app.editIncome(widget.existing!, v, cat, noteC.text, date);
           toast('Income updated');
         } else {
-          app.addIncome(v, cat: cat, note: noteC.text, date: date, addToCash: addToCash);
+          app.addIncome(v, cat: cat, note: noteC.text, date: date, addToCash: addToCash, wallet: wallet);
           toast('Income added');
         }
         Navigator.pop(context);

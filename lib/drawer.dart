@@ -545,11 +545,28 @@ class ExportCsvSheet extends StatelessWidget {
           decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLn)),
           child: SingleChildScrollView(child: SelectableText(csv, style: const TextStyle(fontSize: 11, fontFamily: 'monospace')))),
       gap(14),
-      bigBtn('Copy CSV to clipboard', () {
-        Clipboard.setData(ClipboardData(text: csv));
-        Navigator.pop(context);
-        toast('CSV copied to clipboard');
-      }),
+      Row(children: [
+        Expanded(
+            child: bigBtn('Copy CSV', () {
+              Clipboard.setData(ClipboardData(text: csv));
+              Navigator.pop(context);
+              toast('CSV copied');
+            }, white: true)),
+        const SizedBox(width: 10),
+        Expanded(
+            child: bigBtn('Share CSV', () async {
+              try {
+                final file = XFile.fromData(
+                  Uint8List.fromList(utf8.encode(csv)),
+                  mimeType: 'text/csv',
+                  name: 'sakto_export.csv',
+                );
+                await SharePlus.instance.share(ShareParams(files: [file], subject: 'Sakto Export'));
+              } catch (_) {
+                await SharePlus.instance.share(ShareParams(text: csv, subject: 'Sakto Export'));
+              }
+            })),
+      ]),
     ]);
   }
 }
@@ -603,6 +620,14 @@ class BillsSheet extends StatelessWidget {
             Text('Monthly bills', style: ts(20, w: w7)),
             closeBtn(c),
           ]),
+          gap(8),
+          cardBox(
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Expanded(child: Text('Bill reminders', style: ts(13, w: w6))),
+                Switch(value: app.billReminders, activeThumbColor: Colors.white, activeTrackColor: kPr, onChanged: (v) => app.setBillReminders(v)),
+              ]),
+              color: kBg,
+              p: const EdgeInsets.symmetric(horizontal: 12, vertical: 2)),
           gap(10),
           if (list.isEmpty)
             cardBox(Text('No recurring bills yet', style: ts(12, c: kMut)), color: kBg)

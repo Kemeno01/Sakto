@@ -90,7 +90,7 @@ class _ListsPageState extends State<ListsPage> {
                               : (S.length == 1 ? (cap > 0 ? 'Edit budget ›' : 'Set budget ›') : 'Edit budgets ›'),
                           style: ts(11, w: w6, c: kPrText)),
                     ]),
-                    Text.rich(TextSpan(children: [TextSpan(text: fmt(t), style: ts(30, w: w7)), TextSpan(text: ' / ${fmt(cap)}', style: ts(11, c: kMut))])),
+                    Text.rich(TextSpan(children: [TextSpan(text: fmtMask(t), style: ts(30, w: w7)), TextSpan(text: ' / ${fmtMask(cap)}', style: ts(11, c: kMut))])),
                     if (hasAdj) ...[
                       gap(4),
                       InkWell(
@@ -98,15 +98,15 @@ class _ListsPageState extends State<ListsPage> {
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
                             Text(
                                 [
-                                  if (singleDisc > 0.005 || singleCfg.scVatExempt) '−${fmt(singleDisc)} disc',
-                                  if (singleFee > 0.005) '+${fmt(singleFee)} fee',
+                                  if (singleDisc > 0.005 || singleCfg.scVatExempt) '−${fmtMask(singleDisc)} disc',
+                                  if (singleFee > 0.005) '+${fmtMask(singleFee)} fee',
                                 ].join(' · '),
                                 style: ts(11, w: w6, c: kMut)),
                             const SizedBox(width: 6),
                             Text('Edit', style: ts(11, w: w6, c: kPrText)),
                           ])),
                     ],
-                    gap(6), progress(pct, track: const Color(0xFFE5DBFF), fill: kPr),
+                    gap(6), progress(pct, track: kLn, fill: cap > 0 && t > cap ? kWr : kPr),
                   ]), r: 18, p: const EdgeInsets.all(16)))),
           if (app.items.isNotEmpty)
             Padding(
@@ -212,12 +212,19 @@ class ItemRow extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text.rich(TextSpan(children: [TextSpan(text: i.name, style: ts(15, w: w7)), if (i.qty > 1) TextSpan(text: '  ×${i.qty}', style: ts(11, c: kMut))])),
-              const SizedBox(height: 3), TagChip(i.bucket),
+              const SizedBox(height: 3),
+              Row(children: [
+                Flexible(child: TagChip(i.bucket)),
+                if (i.wallet != 'Cash') ...[
+                  const SizedBox(width: 6),
+                  Text(i.wallet, style: ts(10, w: w6, c: kMut)),
+                ],
+              ]),
             ])),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(fmt(app.myAmt(i)), style: ts(15, w: w7)),
+              Text(fmtMask(app.myAmt(i)), style: ts(15, w: w7)),
               if ((app.myAmt(i) - i.amt).abs() > 0.005)
-                Text('of ${fmt(i.amt)} · ${app.isSplit(i.bucket) ? 'shared' : 'w/ fee/disc'}', style: ts(10, c: kMut)),
+                Text('of ${fmtMask(i.amt)} · ${app.isSplit(i.bucket) ? 'shared' : 'w/ fee/disc'}', style: ts(10, c: kMut)),
             ]),
             PopupMenuButton<String>(
                 icon: Icon(Icons.more_horiz, color: kInk),
@@ -241,19 +248,21 @@ class ItemRow extends StatelessWidget {
 void editItemDialog(BuildContext c, Item i) {
   final nameC = TextEditingController(text: i.name), priceC = TextEditingController(text: numStr(i.price));
   int q = i.qty;
+  String w = i.wallet;
   showDialog(context: c, builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
       backgroundColor: kCard, title: const Text('Edit Item'),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         TextField(controller: nameC, decoration: const InputDecoration(labelText: 'Name')),
         TextField(controller: priceC, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Price (₱)')),
         gap(14), Text('Quantity', style: ts(12, w: w6)), gap(6), QtyStepper(q, (v) => set(() => q = v)),
-      ]),
+        gap(14), Text('Wallet', style: ts(12, w: w6)), gap(6), walletPicker(w, (v) => set(() => w = v)),
+      ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
         FilledButton(style: FilledButton.styleFrom(backgroundColor: kPr), onPressed: () {
           final p = double.tryParse(priceC.text);
           if (nameC.text.trim().isEmpty || p == null || p < 0) { toast('Check the name and price'); return; }
-          app.saveItem(i, nameC.text.trim(), p, q); Navigator.pop(ctx);
+          app.saveItem(i, nameC.text.trim(), p, q, wallet: w); Navigator.pop(ctx);
         }, child: const Text('Save')),
       ])));
 }
@@ -306,6 +315,8 @@ class AddItemSheet extends StatefulWidget {
 class _AddItemState extends State<AddItemSheet> {
   final nameC = TextEditingController(), priceC = TextEditingController();
   int qty = 1;
+  String wallet = 'Cash';
+  bool checkOnAdd = true;
   String? bucket = (app.sel.length == 1 && app.buckets.contains(app.sel.first)) ? app.sel.first : (app.buckets.isEmpty ? null : app.buckets.first);
 
   @override
@@ -352,16 +363,27 @@ class _AddItemState extends State<AddItemSheet> {
                     ),
                     child: Text('#$b', style: ts(12, w: bucket == b ? w7 : FontWeight.w500, c: bucket == b ? kCard : kInk)))),
         ]),
+        label('Wallet'),
+        walletPicker(wallet, (v) => setState(() => wallet = v)),
+        gap(12),
+        cardBox(
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Expanded(child: Text('Check immediately', style: ts(13, w: w6))),
+              Switch(value: checkOnAdd, activeThumbColor: Colors.white, activeTrackColor: kPr, onChanged: (v) => setState(() => checkOnAdd = v)),
+            ]),
+            color: kBg,
+            p: const EdgeInsets.symmetric(horizontal: 12, vertical: 2)),
         if (p > 0) ...[
-          gap(12),
+          gap(10),
           Text('New total: ${fmt(t)}${app.cash > 0 && t > app.cash ? ' (over by ${fmt(t - app.cash)})' : ''}', style: ts(11, c: kMut)),
         ],
         gap(14),
         bigBtn('Add to list', () {
           if (nameC.text.trim().isEmpty || p <= 0) { toast('Enter a name and price'); return; }
           if (bucket == null) { toast('Add a tag first (+ Add Tag)'); return; }
-          app.addItem(nameC.text.trim(), p, qty, bucket!);
-          Navigator.pop(context); toast('Item added! Check the box to include it');
+          HapticFeedback.lightImpact();
+          app.addItem(nameC.text.trim(), p, qty, bucket!, checked: checkOnAdd, wallet: wallet);
+          Navigator.pop(context); toast(checkOnAdd ? 'Item added' : 'Added to list (unchecked)');
         }),
       ]);
     });

@@ -99,14 +99,37 @@ class _HomeState extends State<HomePage> {
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))))),
                     ])),
                     gap(10),
-                    Text('Active total', style: ts(13, c: Colors.white70)),
-                    Text(fmt(app.total), style: ts(44, w: w7, c: Colors.white)),
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text('Active total', style: ts(13, c: Colors.white70)),
+                      const SizedBox(width: 6),
+                      InkWell(
+                          onTap: () { HapticFeedback.lightImpact(); app.toggleHideAmounts(); },
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(
+                                  app.hideAmounts ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                                  size: 16,
+                                  color: Colors.white70))),
+                    ]),
+                    Text(fmtMask(app.total), style: ts(44, w: w7, c: Colors.white)),
                     gap(6),
                     progress(app.pct),
                     gap(6),
                     Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      Text('${app.pct}% of budget', style: ts(11, c: Colors.white)),
-                      InkWell(onTap: () => showSheet(c, const CashSheet()), child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('Cash on hand ${fmt(app.cash)} ›', style: ts(11, c: Colors.white)))),
+                      Flexible(
+                          child: Text(
+                              app.cash > 0
+                                  ? (left >= 0 ? '${fmtMask(left)} left · ${app.pct}%' : 'Over by ${fmtMask(-left)}')
+                                  : '${app.pct}% of budget',
+                              style: ts(11, w: left < 0 && app.cash > 0 ? w7 : FontWeight.w400, c: Colors.white),
+                              overflow: TextOverflow.ellipsis)),
+                      const SizedBox(width: 8),
+                      InkWell(
+                          onTap: () => showSheet(c, const CashSheet()),
+                          child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Text('Cash on hand ${fmtMask(app.cash)} ›', style: ts(11, c: Colors.white)))),
                     ]),
                   ])),
               gap(18),
@@ -114,6 +137,40 @@ class _HomeState extends State<HomePage> {
                   width: double.infinity, padding: const EdgeInsets.fromLTRB(16, 18, 16, 110),
                   decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Text('Wallets', style: ts(16, w: w6)),
+                      TextButton(
+                          onPressed: () => showSheet(c, const CashSheet()),
+                          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                          child: Text('Edit', style: ts(12, w: w6, c: kPrText))),
+                    ]),
+                    gap(6),
+                    SizedBox(
+                        height: 68,
+                        child: ListView(scrollDirection: Axis.horizontal, children: [
+                          for (final w in kWallets)
+                            Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: InkWell(
+                                    onTap: () => showSheet(c, CashSheet(wallet: w)),
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Container(
+                                        width: 112,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                        decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLn)),
+                                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                                          Row(children: [
+                                            Icon(walletIcon(w), size: 14, color: kMut),
+                                            const SizedBox(width: 5),
+                                            Text(w, style: ts(11, w: w6, c: kMut)),
+                                          ]),
+                                          Text(
+                                              fmtMask(app.walletLeft(w)),
+                                              style: ts(14, w: w7, c: app.walletLeft(w) < 0 ? kWr : kInk),
+                                              overflow: TextOverflow.ellipsis),
+                                        ])))),
+                        ])),
+                    gap(16),
                     Text('Your Buckets', style: ts(16, w: w6)), gap(10),
                     if (app.buckets.isEmpty)
                       InkWell(
@@ -139,10 +196,10 @@ class _HomeState extends State<HomePage> {
                                     borderRadius: BorderRadius.circular(16),
                                     child: cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                       TagChip(b), const Spacer(),
-                                      Text(fmt(spent), style: ts(19, w: w7, c: over ? kWr : kInk)),
+                                      Text(fmtMask(spent), style: ts(19, w: w7, c: over ? kWr : kInk)),
                                       if (hasCap) ...[
                                         Text(
-                                            over ? 'Over by ${fmt(spent - cap)}' : 'of ${fmt(cap)}',
+                                            over ? 'Over by ${fmtMask(spent - cap)}' : 'of ${fmtMask(cap)}',
                                             style: ts(10, w: over ? w6 : FontWeight.w400, c: over ? kWr : kMut)),
                                         gap(4),
                                         progress(bpct, track: kLn, fill: over ? kWr : kPr),
@@ -158,7 +215,7 @@ class _HomeState extends State<HomePage> {
                                                 child: app.isTagSettled(b)
                                                     ? Text('Settled ✓', style: ts(11, w: w7, c: kGreen))
                                                     : app.tagReceivedRaw(b) > 0
-                                                        ? Text('Received ${fmt(app.tagReceivedRaw(b))}', style: ts(11, w: w6, c: kPrText))
+                                                        ? Text('Received ${fmtMask(app.tagReceivedRaw(b))}', style: ts(11, w: w6, c: kPrText))
                                                         : Text('Unpaid ›', style: ts(10, w: w6, c: kMut)))),
                                       ],
                                     ])));
@@ -206,8 +263,8 @@ class _HomeState extends State<HomePage> {
                             : Column(children: [
                           for (final i in latest)
                             Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(children: [
-                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(i.name, style: ts(15, w: w7)), Text('${i.bucket} · checked', style: ts(11, c: kMut))])),
-                              Text(fmt(app.myAmt(i)), style: ts(14, w: w7)),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(i.name, style: ts(15, w: w7)), Text('${i.bucket}${i.wallet != 'Cash' ? ' · ${i.wallet}' : ''}', style: ts(11, c: kMut))])),
+                              Text(fmtMask(app.myAmt(i)), style: ts(14, w: w7)),
                             ])),
                         ]),
                         p: const EdgeInsets.symmetric(horizontal: 14, vertical: 6)),
@@ -223,13 +280,24 @@ void budgetAlert() {
 
 class CashSheet extends StatefulWidget {
   final String? tag;
-  const CashSheet({super.key, this.tag});
+  final String wallet;
+  const CashSheet({super.key, this.tag, this.wallet = 'Cash'});
   @override
   State<CashSheet> createState() => _CashState();
 }
 class _CashState extends State<CashSheet> {
-  late final double cur = widget.tag == null ? app.cash : (app.bcash[widget.tag] ?? 0);
+  late String _wallet = widget.wallet;
+  double get cur => widget.tag == null ? (app.wallets[_wallet] ?? 0) : (app.bcash[widget.tag] ?? 0);
   late String raw = cur > 0 ? numStr(cur) : '';
+
+  void _switchWallet(String w) {
+    setState(() {
+      _wallet = w;
+      final c = app.wallets[w] ?? 0;
+      raw = c > 0 ? numStr(c) : '';
+    });
+  }
+
   void key(String k) {
     HapticFeedback.lightImpact();
     setState(() {
@@ -244,31 +312,37 @@ class _CashState extends State<CashSheet> {
   @override
   Widget build(BuildContext context) {
     final tg = widget.tag;
-    final v = double.tryParse(raw) ?? 0.0, spent = tg == null ? app.total : app.bt(tg), left = v - spent, p = v > 0 ? math.min(100, (spent / v * 100).round()) : 0;
+    final v = double.tryParse(raw) ?? 0.0;
+    final spent = tg == null ? app.walletSpent(_wallet) : app.bt(tg);
+    final left = v - spent, p = v > 0 ? math.min(100, (spent / v * 100).round()) : 0;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.center, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Expanded(child: Text(tg == null ? 'Cash on hand' : 'Budget · $tg', style: ts(20, w: w7))),
+        Expanded(child: Text(tg == null ? '$_wallet balance' : 'Budget · $tg', style: ts(20, w: w7))),
         closeBtn(context),
       ]),
+      if (tg == null) ...[
+        gap(12),
+        walletPicker(_wallet, _switchWallet),
+      ],
       gap(14),
       Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(border: Border.all(color: kPr, width: 2), borderRadius: BorderRadius.circular(16)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('New amount · was ${fmt(cur)}', style: ts(11, c: kMut)),
+            Text('Was ${fmt(cur)}', style: ts(11, c: kMut)),
             Text('₱${raw.isEmpty ? '0' : raw}', style: ts(34, w: w7)),
           ])),
       gap(12),
       Row(children: [
         for (final n in [100, 500, 1000])
           Padding(padding: const EdgeInsets.only(right: 8), child: ActionChip(
-              label: Text('+₱$n', style: ts(12, w: w6, c: kPrText)), backgroundColor: kSel, side: BorderSide.none,
+              label: Text('+₱$n', style: ts(12, w: w6, c: kPrText)), backgroundColor: kSel, side: BorderSide(color: kLn),
               onPressed: () { HapticFeedback.lightImpact(); setState(() => raw = numStr((double.tryParse(raw) ?? 0.0) + n)); })),
       ]),
       gap(8),
       cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('After saving', style: ts(11, c: kMut)), Text('${fmt(left)} left', style: ts(11, w: w7, c: left >= 0 ? const Color(0xFF14683A) : const Color(0xFFD50000)))]),
-        gap(6), progress(p, track: const Color(0xFFE5DBFF), fill: kPr), gap(6),
-        Text('${fmt(spent)} spent · $p% of budget used', style: ts(11, c: kMut)),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('After saving', style: ts(11, c: kMut)), Text('${fmt(left)} left', style: ts(11, w: w7, c: left >= 0 ? kGreen : kWr))]),
+        gap(6), progress(p, track: kLn, fill: left < 0 ? kWr : kPr), gap(6),
+        Text('${fmt(spent)} spent · $p% used', style: ts(11, c: kMut)),
       ]), color: kBg, r: 14, p: const EdgeInsets.all(12)),
       gap(8),
       GridView.count(crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 2.4, children: [
@@ -276,11 +350,11 @@ class _CashState extends State<CashSheet> {
           InkWell(onTap: () => key(k), borderRadius: BorderRadius.circular(14), child: Container(alignment: Alignment.center, decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(14)), child: Text(k, style: ts(20, w: w6)))),
       ]),
       gap(14),
-      bigBtn('Save cash on hand', () {
+      bigBtn(tg == null ? 'Save $_wallet balance' : 'Save budget', () {
         final x = raw.isEmpty ? 0.0 : double.tryParse(raw);
         if (x == null || x < 0) { toast('Enter an amount'); return; }
-        if (tg == null) { app.saveCash(x); } else { app.saveBucketCash(tg, x); }
-        Navigator.pop(context); toast(tg == null ? 'Cash on hand saved' : 'Budget saved for $tg');
+        if (tg == null) { app.saveWallet(_wallet, x); } else { app.saveBucketCash(tg, x); }
+        Navigator.pop(context); toast(tg == null ? '$_wallet balance saved' : 'Budget saved for $tg');
       }),
     ]);
   }
