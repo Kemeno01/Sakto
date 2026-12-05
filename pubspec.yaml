@@ -67,6 +67,7 @@ flutter:
   assets:
     - assets/icon/sakto_logo.png
     - assets/icon/sakto_logo_transparent.png
+    - assets/icon/sakto_gold_wordmark.png
   fonts:
     - family: Poppins
       fonts:

@@ -30,6 +30,7 @@ class AppState extends ChangeNotifier {
   Timer? _syncTimer;
   bool _dirtyInc = true, _dirtyPhotos = true, _dirtyHist = true;
   bool get signedIn => userName != null;
+  bool get isCloudAuth => authMode == 'google' || authMode == 'email';
 
   Future<void> saveProfile() async {
     try {
@@ -329,7 +330,7 @@ class AppState extends ChangeNotifier {
     if (local != null) _applyJson(local);
     pendingCloudSync = await LocalStore.isPendingSync(id);
     if (pendingCloudSync) syncStatus = 'offline';
-    if (authMode == 'google') {
+    if (isCloudAuth) {
       final cloud = await fetchCloudData();
       await resolveCloudSnapshot(cloud);
     }
@@ -404,7 +405,7 @@ class AppState extends ChangeNotifier {
     _dirtyPhotos = false;
     _dirtyHist = false;
     await LocalStore.saveAccount(id, data, writeMeta: true, writeInc: wInc, writePhotos: wPhotos, writeHist: wHist);
-    if (authMode == 'google') {
+    if (isCloudAuth) {
       pendingCloudSync = true;
       await LocalStore.setPendingSync(id, true);
       _scheduleCloudSync();
@@ -413,7 +414,7 @@ class AppState extends ChangeNotifier {
 
   void _scheduleCloudSync({bool immediate = false}) {
     _syncTimer?.cancel();
-    if (authMode != 'google' || accountId == null) return;
+    if (!isCloudAuth || accountId == null) return;
     _syncTimer = Timer(immediate ? Duration.zero : const Duration(milliseconds: 1200), () {
       flushCloudSync();
     });
@@ -423,7 +424,7 @@ class AppState extends ChangeNotifier {
     _syncTimer?.cancel();
     _syncTimer = null;
     final id = accountId;
-    if (id == null || authMode != 'google') return false;
+    if (id == null || !isCloudAuth) return false;
     if (!force && !pendingCloudSync) return true;
     syncStatus = 'syncing';
     notifyListeners();
@@ -445,15 +446,15 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> retryPendingCloudSync() async {
-    if (signedIn && authMode == 'google' && pendingCloudSync) {
+    if (signedIn && isCloudAuth && pendingCloudSync) {
       await flushCloudSync();
     }
   }
 
-  /// Manual pull-to-refresh sync for Google accounts (pushes pending edits or pulls newer cloud data).
+  /// Manual pull-to-refresh sync for cloud accounts (pushes pending edits or pulls newer cloud data).
   Future<String> refreshFromCloud() async {
     checkRollover();
-    if (authMode != 'google' || accountId == null) return 'local';
+    if (!isCloudAuth || accountId == null) return 'local';
     syncStatus = 'syncing';
     notifyListeners();
     if (pendingCloudSync) {

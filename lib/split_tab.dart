@@ -5,21 +5,40 @@ class SplitPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
       listenable: app,
-      builder: (c, _) => (app.splitTag != null && app.buckets.contains(app.splitTag)) ? TripSplitter(key: ValueKey(app.splitTag), tag: app.splitTag!) : const SplitHome());
+      builder: (c, _) => AnimatedSwitcher(
+          duration: const Duration(milliseconds: 420),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: SlideTransition(
+                  position: Tween(begin: const Offset(0.06, 0), end: Offset.zero).animate(anim),
+                  child: child)),
+          child: (app.splitTag != null && app.buckets.contains(app.splitTag))
+              ? TripSplitter(key: ValueKey('trip-${app.splitTag}'), tag: app.splitTag!)
+              : const SplitHome(key: ValueKey('split-home'))));
 }
 
 class SplitHome extends StatelessWidget {
   const SplitHome({super.key});
   @override
-  Widget build(BuildContext context) => SafeArea(bottom: false, child: ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 110), children: [
-    Padding(padding: const EdgeInsets.only(top: 16, bottom: 6), child: Text('Split', style: ts(20, w: w6))),
-    if (app.buckets.isEmpty) cardBox(Text('No tags created.', style: ts(11, c: kMut))),
-    for (final b in app.buckets)
-      Padding(padding: const EdgeInsets.only(bottom: 12), child: Builder(builder: (_) {
+  Widget build(BuildContext context) => SafeArea(bottom: false, child: ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 114), children: [
+    FadeSlideIn(delayMs: 40, durationMs: 480, offsetY: 20, child: Padding(padding: const EdgeInsets.only(top: 16, bottom: 8), child: Text('Split', style: ts(22, w: w7, ls: -0.4)))),
+    if (app.buckets.isEmpty) FadeSlideIn(delayMs: 120, child: cardBox(Text('No tags created.', style: ts(11, c: kMut)))),
+    for (var idx = 0; idx < app.buckets.length; idx++)
+      Padding(padding: const EdgeInsets.only(bottom: 12), child: FadeSlideIn(
+          delayMs: math.min(100 + idx * 85, 520),
+          durationMs: 540,
+          offsetY: 30,
+          child: Builder(builder: (_) {
+        final b = app.buckets[idx];
         final s = app.spOf(b), r = app.calcSplit(b), per = r.per, base = r.base;
         final grand = math.max(0.0, base + app.effFee(s, base) - app.effDisc(s, base));
         final coll = per.entries.fold(0.0, (a, e) => a + (e.value.total - app.recvOf(b, e.key, e.value.total)));
-        return InkWell(onTap: () => s.mode == null ? showSheet(context, SplitModeSheet(b)) : app.openSplit(b), borderRadius: BorderRadius.circular(16),
+        return ScaleTap(
+            scale: 0.975,
+            haptic: true,
+            onTap: () => s.mode == null ? showSheet(context, SplitModeSheet(b)) : app.openSplit(b),
             child: cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Flexible(child: TagChip(b)),
@@ -30,16 +49,19 @@ class SplitHome extends StatelessWidget {
               ]),
               gap(10),
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(fmt(grand), style: ts(20, w: w7)), Text('Your Total ${fmt(app.bt(b))}', style: ts(11, w: w6, c: kPr))]),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  MoneyText(grand, style: ts(20, w: w7, ls: -0.4)),
+                  Text('Your Total ${fmt(app.bt(b))}', style: ts(11, w: w6, c: kPrText, tabular: true)),
+                ]),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   avStack(s.people, 26), gap(4),
                   Text(
                       '${s.people.length} ${s.people.length == 1 ? 'person' : 'people'}${coll > 0.005 ? ' · ${s.paidBy == 'Me' ? 'to collect' : 'unpaid'} ${fmt(coll)}' : (app.isTagSettled(b) ? ' · Settled ✓' : '')}',
-                      style: ts(11, c: app.isTagSettled(b) ? kGreen : kMut)),
+                      style: ts(11, c: app.isTagSettled(b) ? kGreen : kMut, tabular: true)),
                 ]),
               ]),
             ])));
-      })),
+      }))),
   ]));
 }
 
@@ -92,37 +114,49 @@ class _TripState extends State<TripSplitter> {
     final iOweFriend = s.paidBy != 'Me' && myShare > 0.005 && app.recvOf(t, 'Me', myShare) < myShare - 0.005;
     Widget unitToggle(bool isPct, ValueChanged<bool> onSet) => Row(mainAxisSize: MainAxisSize.min, children: [
       for (final opt in [(false, '₱'), (true, '%')])
-        InkWell(
+        ScaleTap(
+            scale: 0.90,
+            haptic: true,
             onTap: () => onSet(opt.$1),
-            borderRadius: BorderRadius.circular(6),
-            child: Container(
+            child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 margin: const EdgeInsets.only(left: 4),
                 decoration: BoxDecoration(color: isPct == opt.$1 ? kPr : kLn, borderRadius: BorderRadius.circular(6)),
                 child: Text(opt.$2, style: ts(11, w: w7, c: isPct == opt.$1 ? Colors.white : kMut)))),
     ]);
-    Widget presetChip(String label, bool active, VoidCallback onTap) => InkWell(
+    Widget presetChip(String label, bool active, VoidCallback onTap) => ScaleTap(
+        scale: 0.94,
+        haptic: true,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
+        child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
                 color: active ? kPr : kSel,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: active ? kPr : kLn)),
             child: Text(label, style: ts(11, w: w6, c: active ? Colors.white : kPrText))));
-    return SafeArea(bottom: false, child: ListView(padding: const EdgeInsets.only(bottom: 110), children: [
-      titleRow('Trip Splitter', app.backToTags, trailing: softBtn('${eq ? 'Equal' : 'Itemized'} ▾', () => showSheet(context, SplitModeSheet(t)))),
-      cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Whole bill', style: ts(11, c: kMut)), const SizedBox(width: 8), Flexible(child: TagChip(t))]),
-        Text(fmt(grand), style: ts(32, w: w7)),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('Your Total: ${fmt(app.bt(t))}', style: ts(12, w: w6, c: kPr)),
-          if (base != grand) Text('Subtotal ${fmt(base)}', style: ts(11, c: kMut)),
-        ]),
-      ]), m: const EdgeInsets.fromLTRB(18, 0, 18, 12), r: 18, p: const EdgeInsets.all(16)),
+    return SafeArea(bottom: false, child: ListView(padding: const EdgeInsets.only(bottom: 114), children: [
+      FadeSlideIn(delayMs: 40, durationMs: 480, offsetY: 18, child: titleRow('Trip Splitter', app.backToTags, trailing: softBtn('${eq ? 'Equal' : 'Itemized'} ▾', () => showSheet(context, SplitModeSheet(t))))),
+      FadeSlideIn(
+          delayMs: 110,
+          durationMs: 540,
+          offsetY: 28,
+          child: cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Whole bill', style: ts(11, c: kMut)), const SizedBox(width: 8), Flexible(child: TagChip(t))]),
+            MoneyText(grand, style: ts(32, w: w7, ls: -1.0)),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('Your Total: ${fmt(app.bt(t))}', style: ts(12, w: w6, c: kPrText, tabular: true)),
+              if (base != grand) Text('Subtotal ${fmt(base)}', style: ts(11, c: kMut, tabular: true)),
+            ]),
+          ]), m: const EdgeInsets.fromLTRB(18, 0, 18, 12), r: 18, p: const EdgeInsets.all(16))),
       Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FadeSlideIn(
+            delayMs: 190,
+            durationMs: 540,
+            offsetY: 28,
+            child: cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('People in $t', style: ts(15, w: w6)), gap(10),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final p in s.people)
@@ -159,15 +193,23 @@ class _TripState extends State<TripSplitter> {
                         child: Text(p, style: ts(11, w: w6, c: s.paidBy == p ? Colors.white : kInk)))),
             ]),
           ],
-        ])),
+        ]))),
         gap(12),
-        cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Orders', style: ts(15, w: w6)), gap(4),
-          if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('No checked items.', style: ts(11, c: kMut))),
-          for (final i in items) orderRow(context, i),
-        ])),
+        FadeSlideIn(
+            delayMs: 260,
+            durationMs: 540,
+            offsetY: 28,
+            child: cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Orders', style: ts(15, w: w6)), gap(4),
+              if (items.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('No checked items.', style: ts(11, c: kMut))),
+              for (final i in items) orderRow(context, i),
+            ]))),
         gap(12),
-        cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FadeSlideIn(
+            delayMs: 330,
+            durationMs: 540,
+            offsetY: 28,
+            child: cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Fees & discounts', style: ts(15, w: w6)), gap(10),
           Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -204,18 +246,22 @@ class _TripState extends State<TripSplitter> {
                 'Applied: ${[if (dAmt > 0.005) '−${fmt(dAmt)} disc', if (fAmt > 0.005) '+${fmt(fAmt)} fee'].join(' · ')}',
                 style: ts(11, w: w6, c: kPrText)),
           ],
-        ])),
+        ]))),
         gap(12),
-        Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: kDeep, borderRadius: BorderRadius.circular(16)),
+        FadeSlideIn(
+            delayMs: 400,
+            durationMs: 560,
+            offsetY: 30,
+            child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: kDeep, borderRadius: BorderRadius.circular(18)),
             child: Column(children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(s.paidBy == 'Me' ? 'Still to collect' : 'Still owed to ${s.paidBy}', style: ts(12, c: Colors.white)),
-                  Text(fmt(collect), style: ts(18, w: w7, c: Colors.white)),
+                  Text(s.paidBy == 'Me' ? 'Still to collect' : 'Still owed to ${s.paidBy}', style: ts(12, c: Colors.white70)),
+                  MoneyText(collect, style: ts(19, w: w7, c: Colors.white, ls: -0.4)),
                 ]),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(s.paidBy == 'Me' ? 'Received' : 'Paid to ${s.paidBy}', style: ts(12, c: Colors.white)),
-                  Text(fmt(received), style: ts(18, w: w7, c: const Color(0xFF9CF0BC))),
+                  Text(s.paidBy == 'Me' ? 'Received' : 'Paid to ${s.paidBy}', style: ts(12, c: Colors.white70)),
+                  MoneyText(received, style: ts(19, w: w7, c: const Color(0xFF9CF0BC), ls: -0.4)),
                 ]),
               ]),
               if (iOweFriend) Padding(padding: const EdgeInsets.only(top: 10), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -239,10 +285,11 @@ class _TripState extends State<TripSplitter> {
                             side: const BorderSide(color: Colors.white38),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))))),
               ],
-            ])),
-        gap(14), Text('Who pays what', style: ts(15, w: w6)), gap(8),
+            ]))),
+        gap(14), FadeSlideIn(delayMs: 450, child: Text('Who pays what', style: ts(15, w: w6))), gap(8),
         if (per.isEmpty) cardBox(Text('No checked items', style: ts(11, c: kMut))),
-        for (final e in per.entries) personCard(t, s, e.key, e.value, base),
+        for (var pi = 0; pi < per.length; pi++)
+          FadeSlideIn(delayMs: math.min(480 + pi * 80, 780), durationMs: 520, offsetY: 28, child: personCard(t, s, per.keys.elementAt(pi), per.values.elementAt(pi), base)),
       ])),
     ]));
   }
@@ -272,18 +319,14 @@ class _TripState extends State<TripSplitter> {
     final isOpen = open.contains(p), paid = s.paid[p] ?? 0, given = s.given[p] ?? 0, chg = given - o.total;
     final isPayer = p == s.paidBy;
     final dAmt = app.effDisc(s, base), fAmt = app.effFee(s, base);
-    void askCash() => showSheet(context, CashGivenSheet(t, p, o.total));
-    Widget seg(String txt, int v) {
-      final on = paid == v;
-      return Expanded(child: InkWell(onTap: () { if (v == 1) { askCash(); } else { app.setPaid(t, p, v); } }, borderRadius: BorderRadius.circular(8),
-          child: Container(height: 34, alignment: Alignment.center, decoration: BoxDecoration(color: on ? (v == 0 ? kWr : kPr) : null, borderRadius: BorderRadius.circular(8)),
-              child: Text(txt, style: ts(11, w: w6, c: on ? Colors.white : kMut)))));
-    }
-    Widget chgSeg(String txt, bool v) {
-      final on = (s.changed[p] ?? false) == v;
-      return Expanded(child: InkWell(onTap: () => app.setChanged(t, p, v), borderRadius: BorderRadius.circular(8),
-          child: Container(height: 34, alignment: Alignment.center, decoration: BoxDecoration(color: on ? (v ? kPr : kWr) : null, borderRadius: BorderRadius.circular(8)),
-              child: Text(txt, style: ts(11, w: w6, c: on ? Colors.white : kMut)))));
+    void askCash() async {
+      final wasSettled = app.isTagSettled(t);
+      await showSheet(context, CashGivenSheet(t, p, o.total));
+      if (!wasSettled && app.isTagSettled(t)) {
+        HapticFeedback.mediumImpact();
+        celebrate();
+        toast('$t is all settled!');
+      }
     }
     return Padding(padding: const EdgeInsets.only(bottom: 12), child: cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -327,27 +370,60 @@ class _TripState extends State<TripSplitter> {
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Fee share', style: ts(12)), Text(fmt(base > 0 ? fAmt * o.sub / base : 0), style: ts(12))]),
         gap(6),
       ])),
-      Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(color: kLn, borderRadius: BorderRadius.circular(10)),
-          child: Row(children: [
-            seg('Unpaid', 0),
-            seg('Cash', 1),
-            seg(isPayer ? 'GCash' : (p == 'Me' ? 'GCash sent' : 'GCash received'), 2),
-          ])),
+      SlidingSegment<int>(
+          items: [
+            (0, 'Unpaid'),
+            (1, 'Cash'),
+            (2, isPayer ? 'GCash' : (p == 'Me' ? 'GCash sent' : 'GCash received')),
+          ],
+          value: paid,
+          height: 34,
+          radius: 8,
+          fontSize: 11,
+          thumbColor: (v) => v == 0 ? kWr : kPr,
+          activeTextColor: (_) => Colors.white,
+          onChanged: (v) {
+            if (v == 1) {
+              askCash();
+            } else {
+              final wasSettled = app.isTagSettled(t);
+              app.setPaid(t, p, v);
+              if (!wasSettled && app.isTagSettled(t)) {
+                HapticFeedback.mediumImpact();
+                celebrate();
+                toast('$t is all settled!');
+              }
+            }
+          }),
       slideReveal(paid == 1 && given > 0, Column(children: [
         gap(8),
         cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Text(p == 'Me' ? 'You gave ${fmt(given)}' : '$p gave ${fmt(given)}', style: ts(12, w: w6)),
-            InkWell(onTap: askCash, child: Padding(padding: const EdgeInsets.all(4), child: Text('Edit', style: ts(12, w: w6, c: kPr)))),
+            InkWell(onTap: askCash, child: Padding(padding: const EdgeInsets.all(4), child: Text('Edit', style: ts(12, w: w6, c: kPrText)))),
           ]),
           gap(4),
           if (chg < -0.005) Text('Short by ${fmt(-chg)}. Still to collect.', style: ts(12, w: w7, c: kWr))
           else if (chg <= 0.005) Text('Exact amount. No change needed.', style: ts(12, c: kMut))
           else ...[
               Text('Change to give back: ${fmt(chg)}', style: ts(15, w: w7)), gap(8),
-              Container(padding: const EdgeInsets.all(3), decoration: BoxDecoration(color: kLn, borderRadius: BorderRadius.circular(10)), child: Row(children: [chgSeg('Change not given', false), chgSeg('Change given ✓', true)])),
+              SlidingSegment<bool>(
+                  items: const [(false, 'Change not given'), (true, 'Change given ✓')],
+                  value: s.changed[p] ?? false,
+                  height: 34,
+                  radius: 8,
+                  fontSize: 11,
+                  thumbColor: (v) => v ? kPr : kWr,
+                  activeTextColor: (_) => Colors.white,
+                  onChanged: (v) {
+                    final wasSettled = app.isTagSettled(t);
+                    app.setChanged(t, p, v);
+                    if (!wasSettled && app.isTagSettled(t)) {
+                      HapticFeedback.mediumImpact();
+                      celebrate();
+                      toast('$t is all settled!');
+                    }
+                  }),
             ],
         ]), color: kBg, r: 12, p: const EdgeInsets.all(12)),
       ])),

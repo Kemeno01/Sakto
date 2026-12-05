@@ -13,7 +13,7 @@ class ProfileDrawer extends StatelessWidget {
         child: ListenableBuilder(
             listenable: app,
             builder: (c, _) {
-              final people = app.allPeople, google = app.authMode == 'google';
+              final people = app.allPeople, google = app.isCloudAuth;
               Widget section(String t, {Widget? trailing}) => Padding(
                   padding: const EdgeInsets.fromLTRB(18, 18, 8, 6),
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -28,121 +28,197 @@ class ProfileDrawer extends StatelessWidget {
               return Column(children: [
 
                 Container(
-                    width: double.infinity, color: kPr,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: isDark
+                            ? const [Color(0xFF281652), Color(0xFF4B2896)]
+                            : const [Color(0xFF683AE0), Color(0xFF8A5CF2)],
+                      ),
+                    ),
                     padding: EdgeInsets.fromLTRB(18, mq.padding.top + 18, 10, 16),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                        InkWell(onTap: () { Navigator.pop(c); showSheet(shellCtx ?? c, const FriendProfileSheet('Me')); }, customBorder: const CircleBorder(), child: userAvatar(60)),
-                        IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close_rounded, color: Colors.white)),
-                      ]),
+                      FadeSlideIn(
+                          delayMs: 60,
+                          durationMs: 480,
+                          offsetX: -20,
+                          offsetY: 8,
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                            ScaleTap(scale: 0.92, haptic: true, onTap: () { Navigator.pop(c); showSheet(shellCtx ?? c, const FriendProfileSheet('Me')); }, child: userAvatar(60)),
+                            IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close_rounded, color: Colors.white)),
+                          ])),
                       gap(10),
-                      InkWell(
-                          onTap: () => editNameDialog(c), borderRadius: BorderRadius.circular(8),
-                          child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2),
-                              child: Row(children: [
-                                Flexible(child: Text(app.userName ?? '', overflow: TextOverflow.ellipsis, style: ts(20, w: w7, c: Colors.white))),
-                                const SizedBox(width: 6),
-                                const Icon(Icons.edit_rounded, size: 15, color: Colors.white70),
-                              ]))),
-                      Row(children: [
-                        Icon(google ? Icons.verified_user_rounded : Icons.phone_android_rounded, size: 13, color: Colors.white70),
-                        const SizedBox(width: 4),
-                        Flexible(child: Text(google ? (app.userEmail ?? 'Google') : 'Offline', overflow: TextOverflow.ellipsis, style: ts(11, c: Colors.white70))),
-                      ]),
+                      FadeSlideIn(
+                          delayMs: 130,
+                          durationMs: 500,
+                          offsetX: -18,
+                          offsetY: 10,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            InkWell(
+                                onTap: () => editNameDialog(c), borderRadius: BorderRadius.circular(8),
+                                child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 2),
+                                    child: Row(children: [
+                                      Flexible(child: Text(app.userName ?? '', overflow: TextOverflow.ellipsis, style: ts(20, w: w7, c: Colors.white))),
+                                      const SizedBox(width: 6),
+                                      const Icon(Icons.edit_rounded, size: 15, color: Colors.white70),
+                                    ]))),
+                            Row(children: [
+                              Icon(google ? Icons.verified_user_rounded : Icons.phone_android_rounded, size: 13, color: Colors.white70),
+                              const SizedBox(width: 4),
+                              Flexible(child: Text(google ? (app.userEmail ?? 'Google') : 'Offline', overflow: TextOverflow.ellipsis, style: ts(11, c: Colors.white70))),
+                            ]),
+                          ])),
                       gap(14),
-                      Row(children: [stat('${app.buckets.length}', 'Tags'), stat('${people.length}', 'People'), stat('${app.hist.length}', 'Saved days')]),
+                      FadeSlideIn(
+                          delayMs: 210,
+                          durationMs: 520,
+                          offsetY: 18,
+                          child: Row(children: [stat('${app.buckets.length}', 'Tags'), stat('${people.length}', 'People'), stat('${app.hist.length}', 'Saved days')])),
                     ])),
                 Expanded(
                     child: ListView(padding: EdgeInsets.zero, children: [
 
-                      section('Your tags', trailing: TextButton(onPressed: () { Navigator.pop(c); showSheet(shellCtx ?? c, const TagsSheet()); }, child: Text('Manage', style: ts(12, w: w6, c: kPr)))),
-                      Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          child: app.buckets.isEmpty
-                              ? Text('No tags yet', style: ts(11, c: kMut))
-                              : Wrap(spacing: 8, runSpacing: 8, children: [
-                            for (final b in app.buckets)
-                              InkWell(
-                                  onTap: () { Navigator.pop(c); app.ui(() { app.sel = {b}; app.tab = 1; }); },
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: TagChip(b))),
+                      FadeSlideIn(
+                          delayMs: 260,
+                          durationMs: 520,
+                          offsetX: -16,
+                          offsetY: 14,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            section('Your tags', trailing: TextButton(onPressed: () { Navigator.pop(c); showSheet(shellCtx ?? c, const TagsSheet()); }, child: Text('Manage', style: ts(12, w: w6, c: kPr)))),
+                            Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 18),
+                                child: app.buckets.isEmpty
+                                    ? Text('No tags yet', style: ts(11, c: kMut))
+                                    : Wrap(spacing: 8, runSpacing: 8, children: [
+                                  for (final b in app.buckets)
+                                    ScaleTap(
+                                        scale: 0.94,
+                                        haptic: true,
+                                        onTap: () { Navigator.pop(c); app.ui(() { app.sel = {b}; app.tab = 1; }); },
+                                        child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: TagChip(b))),
+                                ])),
                           ])),
 
-                      section('People you split with', trailing: TextButton(onPressed: () { Navigator.pop(c); addFriendDialog(shellCtx ?? c); }, child: Text('+ Add', style: ts(12, w: w6, c: kPr)))),
-                      if (people.isEmpty)
-                        Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Text('No friends yet', style: ts(11, c: kMut)))
-                      else
-                        for (final p in people)
-                          Builder(builder: (_) {
-                            final tags = app.tagsOf(p);
-                            return ListTile(
-                                dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-                                leading: dotAv(p, 38),
-                                title: Text(p, style: ts(14, w: w6)),
-                                subtitle: tags.isEmpty ? null : Text(tags.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11, c: kMut)),
-                                trailing: Icon(Icons.photo_camera_outlined, size: 18, color: kMut),
-                                onTap: () {
-                                  Navigator.pop(c);
-                                  showSheet(shellCtx ?? c, FriendProfileSheet(p));
-                                });
-                          }),
+                      FadeSlideIn(
+                          delayMs: 340,
+                          durationMs: 520,
+                          offsetX: -16,
+                          offsetY: 14,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            section('People you split with', trailing: TextButton(onPressed: () { Navigator.pop(c); addFriendDialog(shellCtx ?? c); }, child: Text('+ Add', style: ts(12, w: w6, c: kPr)))),
+                            if (people.isEmpty)
+                              Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Text('No friends yet', style: ts(11, c: kMut)))
+                            else
+                              for (var pi = 0; pi < people.length; pi++)
+                                FadeSlideIn(
+                                    delayMs: math.min(360 + pi * 60, 620),
+                                    durationMs: 480,
+                                    offsetX: -14,
+                                    offsetY: 10,
+                                    child: Builder(builder: (_) {
+                                      final p = people[pi];
+                                      final tags = app.tagsOf(p);
+                                      return ListTile(
+                                          dense: true, contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+                                          leading: dotAv(p, 38),
+                                          title: Text(p, style: ts(14, w: w6)),
+                                          subtitle: tags.isEmpty ? null : Text(tags.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11, c: kMut)),
+                                          trailing: Icon(Icons.photo_camera_outlined, size: 18, color: kMut),
+                                          onTap: () {
+                                            Navigator.pop(c);
+                                            showSheet(shellCtx ?? c, FriendProfileSheet(p));
+                                          });
+                                    })),
+                          ])),
 
-                      section('Recurring bills'),
-                      ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-                          leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: kSel, borderRadius: BorderRadius.circular(10)), child: Icon(Icons.event_repeat_rounded, color: kPr, size: 20)),
-                          title: Text('Monthly bills', style: ts(14, w: w6)),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            if (app.dueBills.isNotEmpty)
-                              Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(color: kWr, borderRadius: BorderRadius.circular(10)),
-                                  child: Text('${app.dueBills.length} due', style: ts(10, w: w7, c: Colors.white))),
-                            const SizedBox(width: 4),
-                            Icon(Icons.chevron_right_rounded, color: kMut),
-                          ]),
-                          onTap: () { Navigator.pop(c); showSheet(shellCtx ?? c, const BillsSheet()); }),
+                      FadeSlideIn(
+                          delayMs: 420,
+                          durationMs: 520,
+                          offsetX: -16,
+                          offsetY: 14,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            section('Recurring bills'),
+                            ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+                                leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: kSel, borderRadius: BorderRadius.circular(10)), child: Icon(Icons.event_repeat_rounded, color: kPr, size: 20)),
+                                title: Text('Monthly bills', style: ts(14, w: w6)),
+                                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  if (app.dueBills.isNotEmpty)
+                                    Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                        decoration: BoxDecoration(color: kWr, borderRadius: BorderRadius.circular(10)),
+                                        child: Text('${app.dueBills.length} due', style: ts(10, w: w7, c: Colors.white))),
+                                  const SizedBox(width: 4),
+                                  Icon(Icons.chevron_right_rounded, color: kMut),
+                                ]),
+                                onTap: () { Navigator.pop(c); showSheet(shellCtx ?? c, const BillsSheet()); }),
+                          ])),
 
-                      if (!google) ...[
-                        section('Cloud Sync'),
-                        ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-                            leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: kSel, borderRadius: BorderRadius.circular(10)), child: Icon(Icons.cloud_upload_rounded, color: kPr, size: 20)),
-                            title: Text('Connect Google & Sync', style: ts(14, w: w6)),
-                            trailing: Icon(Icons.chevron_right_rounded, color: kMut),
-                            onTap: () { Navigator.pop(c); signInWithGoogle(); }),
-                      ],
+                      if (!google)
+                        FadeSlideIn(
+                            delayMs: 490,
+                            durationMs: 520,
+                            offsetX: -16,
+                            offsetY: 14,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              section('Cloud Sync'),
+                              ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+                                  leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: kSel, borderRadius: BorderRadius.circular(10)), child: Icon(Icons.cloud_upload_rounded, color: kPr, size: 20)),
+                                  title: Text('Connect Google & Sync', style: ts(14, w: w6)),
+                                  trailing: Icon(Icons.chevron_right_rounded, color: kMut),
+                                  onTap: () { Navigator.pop(c); signInWithGoogle(); }),
+                            ])),
 
-                      section('Settings'),
-                      ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-                          leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: kSel, borderRadius: BorderRadius.circular(10)), child: Icon(Icons.settings_rounded, color: kPr, size: 20)),
-                          title: Text('Settings', style: ts(14, w: w6)),
-                          trailing: Icon(Icons.chevron_right_rounded, color: kMut),
-                          onTap: () { Navigator.pop(c); navKey.currentState?.push(MaterialPageRoute(builder: (_) => const SettingsPage())); }),
+                      FadeSlideIn(
+                          delayMs: 560,
+                          durationMs: 520,
+                          offsetX: -16,
+                          offsetY: 14,
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            section('Settings'),
+                            ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+                                leading: Container(width: 36, height: 36, decoration: BoxDecoration(color: kSel, borderRadius: BorderRadius.circular(10)), child: Icon(Icons.settings_rounded, color: kPr, size: 20)),
+                                title: Text('Settings', style: ts(14, w: w6)),
+                                trailing: Icon(Icons.chevron_right_rounded, color: kMut),
+                                onTap: () { Navigator.pop(c); navKey.currentState?.push(fadeSlideRoute(const SettingsPage())); }),
+                          ])),
                       gap(10),
                     ])),
 
-                Padding(
-                    padding: EdgeInsets.fromLTRB(18, 8, 18, 16 + mq.padding.bottom),
-                    child: Column(children: [
-                      SizedBox(
-                          width: double.infinity, height: 46,
-                          child: OutlinedButton.icon(
-                              onPressed: () => clearListDialog(c),
-                              icon: const Icon(Icons.delete_sweep_rounded, color: kWr, size: 20),
-                              label: Text('Erase current list', style: ts(14, w: w6, c: kWr)),
-                              style: OutlinedButton.styleFrom(side: const BorderSide(color: kWr), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))),
-                      gap(10),
-                      SizedBox(
-                          width: double.infinity, height: 48,
-                          child: OutlinedButton.icon(
-                              onPressed: () => signOutDialog(c),
-                              icon: const Icon(Icons.logout_rounded, color: kRed, size: 20),
-                              label: Text('Sign out', style: ts(14, w: w6, c: kRed)),
-                              style: OutlinedButton.styleFrom(side: const BorderSide(color: kRed), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))),
-                    ])),
+                FadeSlideIn(
+                    delayMs: 620,
+                    durationMs: 520,
+                    offsetY: 28,
+                    child: Padding(
+                        padding: EdgeInsets.fromLTRB(18, 8, 18, 16 + mq.padding.bottom),
+                        child: Column(children: [
+                          ScaleTap(
+                              scale: 0.97,
+                              haptic: true,
+                              child: SizedBox(
+                                  width: double.infinity, height: 46,
+                                  child: OutlinedButton.icon(
+                                      onPressed: () => clearListDialog(c),
+                                      icon: const Icon(Icons.delete_sweep_rounded, color: kWr, size: 20),
+                                      label: Text('Erase current list', style: ts(14, w: w6, c: kWr)),
+                                      style: OutlinedButton.styleFrom(side: const BorderSide(color: kWr), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))))),
+                          gap(10),
+                          ScaleTap(
+                              scale: 0.97,
+                              haptic: true,
+                              child: SizedBox(
+                                  width: double.infinity, height: 48,
+                                  child: OutlinedButton.icon(
+                                      onPressed: () => signOutDialog(c),
+                                      icon: const Icon(Icons.logout_rounded, color: kRed, size: 20),
+                                      label: Text('Sign out', style: ts(14, w: w6, c: kRed)),
+                                      style: OutlinedButton.styleFrom(side: const BorderSide(color: kRed), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))))),
+                        ]))),
               ]);
             }));
   }
@@ -158,7 +234,7 @@ void editNameDialog(BuildContext c) {
     Navigator.pop(d);
     toast('Name updated');
   }
-  showDialog(
+  showAnimDialog(
       context: c,
       builder: (d) => AlertDialog(
           title: const Text('Edit name'),
@@ -169,7 +245,7 @@ void editNameDialog(BuildContext c) {
           ]));
 }
 
-void clearListDialog(BuildContext c) => showDialog(
+void clearListDialog(BuildContext c) => showAnimDialog(
     context: c,
     builder: (d) => AlertDialog(
         title: const Text('Erase current list?'),
@@ -179,7 +255,7 @@ void clearListDialog(BuildContext c) => showDialog(
           TextButton(onPressed: () { app.clearActiveList(); Navigator.pop(d); Navigator.pop(c); toast('Current list erased'); }, child: Text('Erase', style: ts(14, c: kWr))),
         ]));
 
-void signOutDialog(BuildContext c) => showDialog(
+void signOutDialog(BuildContext c) => showAnimDialog(
     context: c,
     builder: (d) => AlertDialog(
         title: const Text('Sign out?'),
@@ -237,7 +313,7 @@ class SettingsPage extends StatelessWidget {
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: ts(11, c: kMut)), Text(v, style: ts(14, w: w6), overflow: TextOverflow.ellipsis)])),
                   if (onTap != null) Icon(Icons.edit_rounded, size: 16, color: kMut),
                 ])));
-        final google = app.authMode == 'google';
+        final google = app.isCloudAuth;
         return Scaffold(
             backgroundColor: kBg,
             body: SafeArea(
@@ -246,120 +322,149 @@ class SettingsPage extends StatelessWidget {
                   Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        head('Appearance'),
-                        Row(children: [themeOpt(false), const SizedBox(width: 10), themeOpt(true)]),
-                        head('Account'),
-                        cardBox(Column(children: [
-                          row(Icons.person_rounded, 'Name', app.userName ?? '', onTap: () => editNameDialog(c)),
-                          Divider(height: 1, color: kLn),
-                          row(google ? Icons.verified_user_rounded : Icons.phone_android_rounded, 'Account', google ? (app.userEmail ?? 'Google') : 'Offline'),
-                          if (!google) ...[
-                            Divider(height: 1, color: kLn),
-                            Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                child: bigBtn('Connect Google', () => signInWithGoogle())),
-                          ],
-                        ]), p: const EdgeInsets.symmetric(horizontal: 14, vertical: 4)),
-                        head('Payment details'),
-                        cardBox(
-                            row(
-                                Icons.account_balance_wallet_outlined,
-                                'GCash / Maya',
-                                app.hasPaymentDetails
-                                    ? [
-                                        if (app.gcashNumber.isNotEmpty) 'GCash ${app.gcashNumber}',
-                                        if (app.mayaNumber.isNotEmpty) 'Maya ${app.mayaNumber}',
-                                      ].join(' · ')
-                                    : 'Not set',
-                                onTap: () => showSheet(c, const PaymentDetailsSheet())),
-                            p: const EdgeInsets.symmetric(horizontal: 14, vertical: 4)),
-                        head('Data & Backup'),
-                        cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          if (google) ...[
-                            Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: kLn)),
-                                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                                  Row(children: [
-                                    Icon(
-                                        app.pendingCloudSync
-                                            ? Icons.cloud_off_rounded
-                                            : (app.syncStatus == 'syncing' ? Icons.sync_rounded : Icons.cloud_done_rounded),
-                                        size: 16,
-                                        color: app.pendingCloudSync ? kWr : kGreen),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                        app.syncStatus == 'syncing'
-                                            ? 'Syncing...'
-                                            : (app.pendingCloudSync ? 'Pending sync' : 'Synced'),
-                                        style: ts(12, w: w6, c: app.pendingCloudSync ? kWr : kInk)),
-                                  ]),
-                                  TextButton(
-                                      onPressed: app.syncStatus == 'syncing'
-                                          ? null
-                                          : () async {
-                                            final ok = await app.flushCloudSync(force: true);
-                                            toast(ok ? 'Synced' : 'Offline — will retry');
+                        FadeSlideIn(
+                            delayMs: 60,
+                            durationMs: 520,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              head('Appearance'),
+                              Row(children: [themeOpt(false), const SizedBox(width: 10), themeOpt(true)]),
+                            ])),
+                        FadeSlideIn(
+                            delayMs: 150,
+                            durationMs: 540,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              head('Account'),
+                              cardBox(Column(children: [
+                                row(Icons.person_rounded, 'Name', app.userName ?? '', onTap: () => editNameDialog(c)),
+                                Divider(height: 1, color: kLn),
+                                row(google ? Icons.verified_user_rounded : Icons.phone_android_rounded, 'Account', google ? (app.userEmail ?? 'Cloud') : 'Offline'),
+                                if (app.authMode == 'email') ...[
+                                  Divider(height: 1, color: kLn),
+                                  row(Icons.lock_outline_rounded, 'Password', 'Change password', onTap: () => showSheet(c, const NewPasswordSheet())),
+                                ],
+                                if (!google) ...[
+                                  Divider(height: 1, color: kLn),
+                                  Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 10),
+                                      child: bigBtn('Connect Google', () => signInWithGoogle())),
+                                ],
+                              ]), p: const EdgeInsets.symmetric(horizontal: 14, vertical: 4)),
+                            ])),
+                        FadeSlideIn(
+                            delayMs: 240,
+                            durationMs: 540,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              head('Payment details'),
+                              cardBox(
+                                  row(
+                                      Icons.account_balance_wallet_outlined,
+                                      'GCash / Maya',
+                                      app.hasPaymentDetails
+                                          ? [
+                                              if (app.gcashNumber.isNotEmpty) 'GCash ${app.gcashNumber}',
+                                              if (app.mayaNumber.isNotEmpty) 'Maya ${app.mayaNumber}',
+                                            ].join(' · ')
+                                          : 'Not set',
+                                      onTap: () => showSheet(c, const PaymentDetailsSheet())),
+                                  p: const EdgeInsets.symmetric(horizontal: 14, vertical: 4)),
+                            ])),
+                        FadeSlideIn(
+                            delayMs: 330,
+                            durationMs: 560,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              head('Data & Backup'),
+                              cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                if (google) ...[
+                                  Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: kLn)),
+                                      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                                        Row(children: [
+                                          Icon(
+                                              app.pendingCloudSync
+                                                  ? Icons.cloud_off_rounded
+                                                  : (app.syncStatus == 'syncing' ? Icons.sync_rounded : Icons.cloud_done_rounded),
+                                              size: 16,
+                                              color: app.pendingCloudSync ? kWr : kGreen),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                              app.syncStatus == 'syncing'
+                                                  ? 'Syncing...'
+                                                  : (app.pendingCloudSync ? 'Pending sync' : 'Synced'),
+                                              style: ts(12, w: w6, c: app.pendingCloudSync ? kWr : kInk)),
+                                        ]),
+                                        TextButton(
+                                            onPressed: app.syncStatus == 'syncing'
+                                                ? null
+                                                : () async {
+                                                  final ok = await app.flushCloudSync(force: true);
+                                                  toast(ok ? 'Synced' : 'Offline — will retry');
+                                                },
+                                            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                                            child: Text('Sync now', style: ts(12, w: w6, c: kPrText))),
+                                      ])),
+                                  gap(12),
+                                ],
+                                Row(children: [
+                                  Expanded(child: bigBtn('Export CSV', () => showSheet(c, const ExportCsvSheet()), white: true)),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: bigBtn('Backup / Restore', () => showSheet(c, const BackupRestoreSheet()), white: true)),
+                                ]),
+                                gap(10),
+                                bigBtn('Reset all data', () async {
+                                  final ok = await showAnimDialog<bool>(
+                                      context: c,
+                                      builder: (d) => AlertDialog(
+                                          title: const Text('Reset everything?'),
+                                          content: const Text('Erases all items, tags, history, and splits.'),
+                                          actions: [
+                                            TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: ts(14, c: kMut))),
+                                            TextButton(onPressed: () => Navigator.pop(d, true), child: Text('Erase', style: ts(14, c: kRed))),
+                                          ]));
+                                  if (ok == true) { app.resetAll(); toast('All data erased'); }
+                                }, bg: kRed),
+                                if (google) ...[
+                                  gap(10),
+                                  SizedBox(
+                                      width: double.infinity,
+                                      height: 46,
+                                      child: OutlinedButton.icon(
+                                          onPressed: () async {
+                                            final ok = await showAnimDialog<bool>(
+                                                context: c,
+                                                builder: (d) => AlertDialog(
+                                                    title: const Text('Delete account & cloud data?'),
+                                                    content: const Text('Permanently deletes your cloud and local data.'),
+                                                    actions: [
+                                                      TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: ts(14, c: kMut))),
+                                                      TextButton(onPressed: () => Navigator.pop(d, true), child: Text('Delete forever', style: ts(14, w: w7, c: kRed))),
+                                                    ]));
+                                            if (ok == true) await deleteAccountAndSignOut();
                                           },
-                                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                                      child: Text('Sync now', style: ts(12, w: w6, c: kPrText))),
-                                ])),
-                            gap(12),
-                          ],
-                          Row(children: [
-                            Expanded(child: bigBtn('Export CSV', () => showSheet(c, const ExportCsvSheet()), white: true)),
-                            const SizedBox(width: 8),
-                            Expanded(child: bigBtn('Backup / Restore', () => showSheet(c, const BackupRestoreSheet()), white: true)),
-                          ]),
-                          gap(10),
-                          bigBtn('Reset all data', () async {
-                            final ok = await showDialog<bool>(
-                                context: c,
-                                builder: (d) => AlertDialog(
-                                    title: const Text('Reset everything?'),
-                                    content: const Text('Erases all items, tags, history, and splits.'),
-                                    actions: [
-                                      TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: ts(14, c: kMut))),
-                                      TextButton(onPressed: () => Navigator.pop(d, true), child: Text('Erase', style: ts(14, c: kRed))),
-                                    ]));
-                            if (ok == true) { app.resetAll(); toast('All data erased'); }
-                          }, bg: kRed),
-                          if (google) ...[
-                            gap(10),
-                            SizedBox(
-                                width: double.infinity,
-                                height: 46,
-                                child: OutlinedButton.icon(
-                                    onPressed: () async {
-                                      final ok = await showDialog<bool>(
-                                          context: c,
-                                          builder: (d) => AlertDialog(
-                                              title: const Text('Delete account & cloud data?'),
-                                              content: const Text('Permanently deletes your cloud and local data.'),
-                                              actions: [
-                                                TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Cancel', style: ts(14, c: kMut))),
-                                                TextButton(onPressed: () => Navigator.pop(d, true), child: Text('Delete forever', style: ts(14, w: w7, c: kRed))),
-                                              ]));
-                                      if (ok == true) await deleteAccountAndSignOut();
-                                    },
-                                    icon: const Icon(Icons.delete_forever_rounded, color: kRed, size: 19),
-                                    label: Text('Delete account & cloud data', style: ts(13, w: w6, c: kRed)),
-                                    style: OutlinedButton.styleFrom(side: const BorderSide(color: kRed), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))),
-                          ],
-                        ])),
-                        head('About'),
-                        cardBox(Row(children: [
-                          Icon(Icons.account_balance_wallet_rounded, color: kPr), const SizedBox(width: 12),
-                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Sakto', style: ts(14, w: w7)), Text('Version 1.0.0', style: ts(11, c: kMut))])),
-                        ])),
-                        gap(18),
-                        SizedBox(
-                            width: double.infinity, height: 48,
-                            child: OutlinedButton.icon(
-                                onPressed: () => signOutDialog(c),
-                                icon: const Icon(Icons.logout_rounded, color: kRed, size: 20),
-                                label: Text('Sign out', style: ts(14, w: w6, c: kRed)),
-                                style: OutlinedButton.styleFrom(side: const BorderSide(color: kRed), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))),
+                                          icon: const Icon(Icons.delete_forever_rounded, color: kRed, size: 19),
+                                          label: Text('Delete account & cloud data', style: ts(13, w: w6, c: kRed)),
+                                          style: OutlinedButton.styleFrom(side: const BorderSide(color: kRed), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))),
+                                ],
+                              ])),
+                            ])),
+                        FadeSlideIn(
+                            delayMs: 420,
+                            durationMs: 560,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              head('About'),
+                              cardBox(Row(children: [
+                                Icon(Icons.account_balance_wallet_rounded, color: kPr), const SizedBox(width: 12),
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Sakto', style: ts(14, w: w7)), Text('Version 1.0.0', style: ts(11, c: kMut))])),
+                              ])),
+                              gap(18),
+                              SizedBox(
+                                  width: double.infinity, height: 48,
+                                  child: OutlinedButton.icon(
+                                      onPressed: () => signOutDialog(c),
+                                      icon: const Icon(Icons.logout_rounded, color: kRed, size: 20),
+                                      label: Text('Sign out', style: ts(14, w: w6, c: kRed)),
+                                      style: OutlinedButton.styleFrom(side: const BorderSide(color: kRed), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))))),
+                            ])),
                       ])),
                 ])));
       });
@@ -374,7 +479,7 @@ void addFriendDialog(BuildContext c) {
     Navigator.pop(d);
     toast('Saved $n to your friends list');
   }
-  showDialog(
+  showAnimDialog(
       context: c,
       builder: (d) => AlertDialog(
           title: const Text('Add saved friend'),
@@ -689,7 +794,7 @@ void billDialog(BuildContext c, {RecurringBill? existing}) {
   final dayC = TextEditingController(text: '${existing?.dayOfMonth ?? app.now.day}');
   final tagChoices = <String>{...app.buckets, ...app.tagTemplates}.toList();
   String tag = existing?.bucket ?? (tagChoices.contains('Bills') ? 'Bills' : (tagChoices.isNotEmpty ? tagChoices.first : 'Bills'));
-  showDialog(
+  showAnimDialog(
       context: c,
       builder: (ctx) => StatefulBuilder(
           builder: (ctx, setD) => AlertDialog(

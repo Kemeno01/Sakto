@@ -11,10 +11,43 @@ void main() {
     await app.clearProfile(erase: true);
   });
 
-  testWidgets('LandingPage renders when signed out', (WidgetTester tester) async {
+  testWidgets('LandingPage supports Sign in, Create account validation, Google, and Offline flow', (WidgetTester tester) async {
     await tester.pumpWidget(const SpentApp());
-    expect(find.text('Sakto'), findsOneWidget);
+    expect(find.byType(AnimatedSaktoLogo), findsOneWidget);
+    expect(find.text('Sakto'), findsNothing);
+    expect(find.text('Sign in'), findsWidgets);
+    expect(find.text('Create account'), findsOneWidget);
+    expect(find.text('Google'), findsOneWidget);
     expect(find.text('Continue offline'), findsOneWidget);
+
+    // Switch to Create account and verify all 4 fields + password mismatch validation
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Full name'), findsOneWidget);
+    expect(find.text('Confirm password'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(0), 'Juan');
+    await tester.enterText(find.byType(TextField).at(1), 'juan@example.com');
+    await tester.enterText(find.byType(TextField).at(2), 'secret123');
+    await tester.enterText(find.byType(TextField).at(3), 'different');
+    await tester.tap(find.text('Create account').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Passwords do not match'), findsOneWidget);
+
+    // Continue offline opens name sheet and signs in locally
+    await tester.ensureVisible(find.text('Continue offline'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue offline'));
+    await tester.pumpAndSettle();
+    expect(find.text('What should we call you?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Juan');
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(app.signedIn, isTrue);
+    expect(app.userName, 'Juan');
+    expect(app.authMode, 'local');
   });
 
   testWidgets('Lists tab shows dynamic title, search, bulk actions, and opens per-tag CashSheet', (WidgetTester tester) async {
@@ -612,5 +645,86 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(app.tab, 0);
+  });
+
+  testWidgets('Animated Sakto launch splash plays and transitions cleanly into app', (WidgetTester tester) async {
+    await tester.pumpWidget(const SpentApp(showSplash: true));
+    expect(find.byType(SaktoSplashOverlay), findsOneWidget);
+    expect(find.text('SAKTO'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1400));
+    expect(find.byType(SaktoSplashOverlay), findsOneWidget);
+
+    await tester.pumpAndSettle();
+    expect(find.byType(SaktoSplashOverlay), findsNothing);
+    expect(find.text('Continue offline'), findsOneWidget);
+  });
+
+  testWidgets('Auth transitions (Forgot password, sign in, sign out, re-sign in) complete without framework errors', (WidgetTester tester) async {
+    await tester.pumpWidget(const SpentApp());
+    await tester.pumpAndSettle();
+
+    // Open Forgot password dialog and cancel cleanly
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset password'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    // Sign in offline -> sign out -> sign in again
+    await tester.ensureVisible(find.text('Continue offline'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue offline'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Juan');
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(app.signedIn, isTrue);
+
+    await signOut();
+    await tester.pumpAndSettle();
+    expect(app.signedIn, isFalse);
+    expect(find.text('Continue offline'), findsOneWidget);
+
+    await app.setProfile(id: 'local_juan', name: 'Juan', mode: 'local');
+    await tester.pumpAndSettle();
+    expect(app.signedIn, isTrue);
+  });
+
+  testWidgets('Sakto hand counts when typing name/email and reacts shocked-to-fist on password', (WidgetTester tester) async {
+    await tester.pumpWidget(const SpentApp());
+    await tester.pumpAndSettle();
+
+    AnimatedSaktoLogo logo() => tester.widget<AnimatedSaktoLogo>(find.byType(AnimatedSaktoLogo));
+    expect(logo().mood, HandMood.idle);
+
+    // Typing in Email triggers counting mood
+    await tester.tap(find.byKey(const ValueKey('auth-email')));
+    await tester.enterText(find.byKey(const ValueKey('auth-email')), 'abc');
+    await tester.pumpAndSettle();
+    expect(logo().mood, HandMood.counting);
+    expect(logo().count, 3);
+
+    // Focusing Password triggers password mood (shock -> fist)
+    await tester.tap(find.byKey(const ValueKey('auth-pass')));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(logo().mood, HandMood.password);
+    await tester.pumpAndSettle();
+    expect(logo().mood, HandMood.password);
+
+    // Switch to Create account -> Full name counts, Confirm password clenches fist
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('auth-name')));
+    await tester.enterText(find.byKey(const ValueKey('auth-name')), 'Juan');
+    await tester.pumpAndSettle();
+    expect(logo().mood, HandMood.counting);
+    expect(logo().count, 4);
+
+    await tester.tap(find.byKey(const ValueKey('auth-confirm')));
+    await tester.pumpAndSettle();
+    expect(logo().mood, HandMood.password);
   });
 }
