@@ -4,37 +4,48 @@ class AddChoiceSheet extends StatelessWidget {
   const AddChoiceSheet({super.key});
   @override
   Widget build(BuildContext context) {
-    Widget opt(IconData icon, String title, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLn)),
-                child: Row(children: [
-                  Container(
-                      width: 42, height: 42,
-                      decoration: BoxDecoration(color: kSel, borderRadius: BorderRadius.circular(12)),
-                      child: Icon(icon, color: kPrText, size: 22)),
-                  const SizedBox(width: 14),
-                  Expanded(child: Text(title, style: ts(15, w: w7))),
-                  Icon(Icons.chevron_right_rounded, color: kMut),
-                ]))));
+    Widget opt(IconData icon, String title, int delayMs, VoidCallback onTap) => FadeSlideIn(
+        delayMs: delayMs,
+        durationMs: 300,
+        offsetY: 22,
+        startScale: 0.94,
+        child: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: ScaleTap(
+                scale: 0.96,
+                haptic: true,
+                onTap: onTap,
+                child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: kLn)),
+                    child: Row(children: [
+                      TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0.65, end: 1.0),
+                          duration: Duration(milliseconds: 340 + delayMs),
+                          curve: Curves.easeOutBack,
+                          builder: (_, s, child) => Transform.scale(scale: s, child: child),
+                          child: Container(
+                              width: 42, height: 42,
+                              decoration: BoxDecoration(color: kSel, borderRadius: BorderRadius.circular(12)),
+                              child: Icon(icon, color: kPrText, size: 22))),
+                      const SizedBox(width: 14),
+                      Expanded(child: Text(title, style: ts(15, w: w7))),
+                      Icon(Icons.chevron_right_rounded, color: kMut),
+                    ])))));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Text('Add to list', style: ts(20, w: w7)),
         closeBtn(context),
       ]),
       gap(4),
-      opt(Icons.edit_note_rounded, 'Add manually', () {
+      opt(Icons.edit_note_rounded, 'Add manually', 40, () {
         Navigator.pop(context);
         showSheet(shellCtx ?? context, const AddItemSheet());
       }),
-      opt(Icons.document_scanner_rounded, 'Scan receipt', () {
+      opt(Icons.document_scanner_rounded, 'Scan receipt', 120, () {
         Navigator.pop(context);
-        navKey.currentState?.push(MaterialPageRoute(builder: (_) => const ScanReceiptPage()));
+        navKey.currentState?.push(fadeSlideRoute(const ScanReceiptPage()));
       }),
     ]);
   }
@@ -267,7 +278,7 @@ Rules:
     final nameC = TextEditingController(text: d.name);
     final priceC = TextEditingController(text: numStr(d.price));
     int q = d.qty;
-    showDialog(
+    showAnimDialog(
         context: context,
         builder: (ctx) => StatefulBuilder(
             builder: (ctx, setD) => AlertDialog(
@@ -328,11 +339,21 @@ Rules:
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
-                        cardBox(Column(children: [
+                        FadeSlideIn(
+                            delayMs: 80,
+                            durationMs: 540,
+                            offsetY: 28,
+                            child: cardBox(Column(children: [
                           if (_photoBytes != null) ...[
                             ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
-                                child: Image.memory(_photoBytes!, height: 170, width: double.infinity, fit: BoxFit.cover)),
+                                child: SizedBox(
+                                    height: 180,
+                                    width: double.infinity,
+                                    child: Stack(fit: StackFit.expand, children: [
+                                      Image.memory(_photoBytes!, fit: BoxFit.cover),
+                                      if (_scanning) const _ScanBeamOverlay(),
+                                    ]))),
                             gap(12),
                           ] else ...[
                             Padding(
@@ -358,14 +379,10 @@ Rules:
                                     label: Text('Gallery', style: ts(13, w: w6)),
                                     style: OutlinedButton.styleFrom(side: BorderSide(color: kLn), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))))),
                           ]),
-                        ])),
+                        ]))),
                         gap(14),
                         if (_scanning)
-                          cardBox(Row(children: [
-                            SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: kPrText)),
-                            const SizedBox(width: 14),
-                            Expanded(child: Text('Scanning receipt...', style: ts(13, w: w6))),
-                          ])),
+                          const _ScanSkeletonCard(),
                         if (_error != null)
                           cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -382,41 +399,61 @@ Rules:
                             ],
                           ])),
                         if (!_scanning && _drafts.isNotEmpty) ...[
-
-                          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                            Text('Scanned items (${kept.length})', style: ts(15, w: w7)),
-                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                              Text(fmt(netTotal), style: ts(15, w: w7, c: kPrText)),
-                              if (_discount > 0 || _fee > 0) Text('Subtotal ${fmt(sum)}', style: ts(10, c: kMut)),
-                            ]),
-                          ]),
-                          gap(8),
-                          cardBox(
-                              Column(children: [
-                                for (final d in _drafts)
-                                  Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 6),
-                                      child: Row(children: [
-                                        InkWell(
-                                            onTap: () => setState(() => d.keep = !d.keep),
-                                            borderRadius: BorderRadius.circular(6),
-                                            child: Container(
-                                                width: 22, height: 22, alignment: Alignment.center,
-                                                decoration: BoxDecoration(color: d.keep ? kPr : null, borderRadius: BorderRadius.circular(6), border: Border.all(color: d.keep ? kPr : kMut, width: 2)),
-                                                child: d.keep ? const Icon(Icons.check, size: 14, color: Colors.white) : null)),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                            child: InkWell(
-                                                onTap: () => _editDraft(d),
-                                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                                  Text(d.name, style: ts(14, w: w6, c: d.keep ? kInk : kMut)),
-                                                  Text('${fmt(d.price)} × ${d.qty}', style: ts(11, c: kMut)),
-                                                ]))),
-                                        Text(fmt(d.amt), style: ts(14, w: w7, c: d.keep ? kInk : kMut)),
-                                        IconButton(onPressed: () => _editDraft(d), icon: Icon(Icons.edit_rounded, size: 17, color: kMut), visualDensity: VisualDensity.compact),
-                                      ])),
-                              ]),
-                              p: const EdgeInsets.symmetric(horizontal: 14, vertical: 6)),
+                          FadeSlideIn(
+                              delayMs: 60,
+                              durationMs: 520,
+                              offsetY: 26,
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                                  Text('Scanned items (${kept.length})', style: ts(15, w: w7)),
+                                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                    Text(fmt(netTotal), style: ts(15, w: w7, c: kPrText)),
+                                    if (_discount > 0 || _fee > 0) Text('Subtotal ${fmt(sum)}', style: ts(10, c: kMut)),
+                                  ]),
+                                ]),
+                                gap(8),
+                                cardBox(
+                                    Column(children: [
+                                      for (var di = 0; di < _drafts.length; di++)
+                                        FadeSlideIn(
+                                            delayMs: math.min(80 + di * 70, 560),
+                                            durationMs: 480,
+                                            offsetY: 20,
+                                            child: Builder(builder: (_) {
+                                              final d = _drafts[di];
+                                              return Padding(
+                                                  padding: const EdgeInsets.symmetric(vertical: 6),
+                                                  child: Row(children: [
+                                                    ScaleTap(
+                                                        scale: 0.85,
+                                                        haptic: true,
+                                                        onTap: () => setState(() => d.keep = !d.keep),
+                                                        child: AnimatedContainer(
+                                                            duration: const Duration(milliseconds: 180),
+                                                            width: 22,
+                                                            height: 22,
+                                                            alignment: Alignment.center,
+                                                            decoration: BoxDecoration(color: d.keep ? kPr : Colors.transparent, borderRadius: BorderRadius.circular(6), border: Border.all(color: d.keep ? kPr : kMut, width: 2)),
+                                                            child: AnimatedScale(
+                                                                scale: d.keep ? 1.0 : 0.0,
+                                                                duration: const Duration(milliseconds: 180),
+                                                                curve: Curves.easeOutBack,
+                                                                child: const Icon(Icons.check_rounded, size: 14, color: Colors.white)))),
+                                                    const SizedBox(width: 10),
+                                                    Expanded(
+                                                        child: InkWell(
+                                                            onTap: () => _editDraft(d),
+                                                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                                              Text(d.name, style: ts(14, w: w6, c: d.keep ? kInk : kMut)),
+                                                              Text('${fmt(d.price)} × ${d.qty}', style: ts(11, c: kMut)),
+                                                            ]))),
+                                                    Text(fmt(d.amt), style: ts(14, w: w7, c: d.keep ? kInk : kMut)),
+                                                    IconButton(onPressed: () => _editDraft(d), icon: Icon(Icons.edit_rounded, size: 17, color: kMut), visualDensity: VisualDensity.compact),
+                                                  ]));
+                                            })),
+                                    ]),
+                                    p: const EdgeInsets.symmetric(horizontal: 14, vertical: 6)),
+                              ])),
                           if (_discount > 0 || _fee > 0) ...[
                             gap(12),
                             cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -484,5 +521,78 @@ Rules:
                         ],
                       ])),
                 ])));
+      });
+}
+
+class _ScanBeamOverlay extends StatefulWidget {
+  const _ScanBeamOverlay();
+  @override
+  State<_ScanBeamOverlay> createState() => _ScanBeamState();
+}
+
+class _ScanBeamState extends State<_ScanBeamOverlay> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat(reverse: true);
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) {
+        final t = Curves.easeInOut.transform(_c.value);
+        return Stack(fit: StackFit.expand, children: [
+          ColoredBox(color: Colors.black.withValues(alpha: 0.25)),
+          Align(
+              alignment: Alignment(0, -0.88 + t * 1.76),
+              child: Container(
+                  height: 3,
+                  margin: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFB794FF),
+                    borderRadius: BorderRadius.circular(99),
+                    boxShadow: [
+                      BoxShadow(color: const Color(0xFF9B6BFF).withValues(alpha: 0.85), blurRadius: 14, spreadRadius: 2),
+                    ],
+                  ))),
+        ]);
+      });
+}
+
+class _ScanSkeletonCard extends StatefulWidget {
+  const _ScanSkeletonCard();
+  @override
+  State<_ScanSkeletonCard> createState() => _ScanSkeletonState();
+}
+
+class _ScanSkeletonState extends State<_ScanSkeletonCard> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) {
+        final a = 0.35 + 0.4 * _c.value;
+        Widget bar(double w, double h) => Container(width: w, height: h, decoration: BoxDecoration(color: kLn.withValues(alpha: a), borderRadius: BorderRadius.circular(6)));
+        return cardBox(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: kPrText)),
+            const SizedBox(width: 12),
+            Text('Reading receipt...', style: ts(13, w: w6)),
+          ]),
+          gap(14),
+          for (var i = 0; i < 3; i++)
+            Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  bar(i == 1 ? 150 : 120, 12),
+                  bar(54, 12),
+                ])),
+        ]));
       });
 }
