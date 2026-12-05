@@ -70,6 +70,7 @@ class _ScanReceiptState extends State<ScanReceiptPage> {
       ? app.sel.first
       : (app.buckets.isEmpty ? null : app.buckets.first);
   bool _checkOnAdd = true;
+  String _wallet = 'Cash';
 
   Future<void> _capture(ImageSource source) async {
     try {
@@ -303,6 +304,7 @@ Rules:
       checked: _checkOnAdd,
       discount: _discount,
       fee: _fee,
+      wallet: _wallet,
     );
     Navigator.pop(context);
     toast('Added ${selected.length} item${selected.length == 1 ? '' : 's'} to $_tag');
@@ -468,6 +470,8 @@ Rules:
                           ]),
                           if (app.buckets.isEmpty && !canUseStore)
                             Padding(padding: const EdgeInsets.only(top: 4), child: Text('No tags yet', style: ts(11, c: kMut))),
+                          label('Wallet'),
+                          walletPicker(_wallet, (v) => setState(() => _wallet = v)),
                           gap(14),
                           cardBox(
                               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [

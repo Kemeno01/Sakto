@@ -384,11 +384,11 @@ class _GivenState extends State<CashGivenSheet> {
       TextField(controller: c, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: deco('0.00'), onChanged: (_) => setState(() {})),
       gap(10),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        ActionChip(label: Text('Exact', style: ts(12, w: w6, c: const Color(0xFF5B2FD0))), backgroundColor: const Color(0xFFEDE4FF), side: BorderSide.none,
-            onPressed: () => setState(() => c.text = numStr(widget.owed))),
+        ActionChip(label: Text('Exact', style: ts(12, w: w6, c: kPrText)), backgroundColor: kSel, side: BorderSide(color: kLn),
+            onPressed: () { HapticFeedback.lightImpact(); setState(() => c.text = numStr(widget.owed)); }),
         for (final n in [100, 200, 500, 1000])
-          ActionChip(label: Text('₱$n', style: ts(12, w: w6, c: const Color(0xFF5B2FD0))), backgroundColor: const Color(0xFFEDE4FF), side: BorderSide.none,
-              onPressed: () => setState(() => c.text = '$n')),
+          ActionChip(label: Text('₱$n', style: ts(12, w: w6, c: kPrText)), backgroundColor: kSel, side: BorderSide(color: kLn),
+              onPressed: () { HapticFeedback.lightImpact(); setState(() => c.text = '$n'); }),
       ]),
       if (v > 0) ...[
         gap(12),
@@ -563,11 +563,24 @@ class _SplitSummaryState extends State<SplitSummarySheet> {
               decoration: BoxDecoration(color: kBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: kLn)),
               child: SingleChildScrollView(child: SelectableText(summary, style: ts(12)))),
           gap(14),
-          bigBtn('Copy summary to clipboard', () {
-            Clipboard.setData(ClipboardData(text: summary));
-            Navigator.pop(c);
-            toast('Summary copied! Paste in Messenger or Viber');
-          }),
+          Row(children: [
+            Expanded(
+                child: bigBtn('Copy', () {
+                  Clipboard.setData(ClipboardData(text: summary));
+                  Navigator.pop(c);
+                  toast('Summary copied');
+                }, white: true)),
+            const SizedBox(width: 10),
+            Expanded(
+                child: bigBtn('Share', () async {
+                  try {
+                    await SharePlus.instance.share(ShareParams(text: summary, subject: '${widget.tag} Split Summary'));
+                  } catch (_) {
+                    Clipboard.setData(ClipboardData(text: summary));
+                    toast('Summary copied');
+                  }
+                })),
+          ]),
         ]);
       });
 }

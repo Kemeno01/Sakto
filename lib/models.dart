@@ -1,21 +1,30 @@
 part of 'main.dart';
 
+const kWallets = ['Cash', 'GCash', 'Maya', 'Bank'];
+
 class Item {
-  int id; String name; double price; int qty; String bucket; bool checked; List<String>? who;
-  Item(this.id, this.name, this.price, this.bucket, {this.qty = 1, this.checked = false, this.who});
+  int id; String name; double price; int qty; String bucket; bool checked; List<String>? who; String wallet;
+  Item(this.id, this.name, this.price, this.bucket, {this.qty = 1, this.checked = false, this.who, this.wallet = 'Cash'});
   double get amt => price * qty;
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'price': price, 'qty': qty, 'bucket': bucket, 'checked': checked, 'who': who};
-  factory Item.fromJson(Map<String, dynamic> j) => Item(j['id'] as int, j['name'] as String, (j['price'] as num).toDouble(), j['bucket'] as String,
-      qty: j['qty'] as int, checked: j['checked'] as bool, who: (j['who'] as List?)?.cast<String>());
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'price': price, 'qty': qty, 'bucket': bucket, 'checked': checked, 'who': who, 'wallet': wallet};
+  factory Item.fromJson(Map<String, dynamic> j) => Item(
+    j['id'] as int, j['name'] as String, (j['price'] as num).toDouble(), j['bucket'] as String,
+    qty: j['qty'] as int, checked: j['checked'] as bool, who: (j['who'] as List?)?.cast<String>(),
+    wallet: (j['wallet'] as String?) ?? 'Cash',
+  );
 }
 
 class HRow {
-  String name; double amt; String bucket; double? mine; bool sp;
-  HRow(this.name, this.amt, this.bucket, [this.mine, this.sp = false]);
+  String name; double amt; String bucket; double? mine; bool sp; String wallet;
+  HRow(this.name, this.amt, this.bucket, [this.mine, this.sp = false, this.wallet = 'Cash']);
   double get own => mine ?? amt;
-  List<dynamic> toJson() => [name, amt, bucket, mine, sp];
-  factory HRow.fromJson(List<dynamic> j) => HRow(j[0] as String, (j[1] as num).toDouble(), j[2] as String,
-      j.length > 3 && j[3] != null ? (j[3] as num).toDouble() : null, j.length > 4 && j[4] == true);
+  List<dynamic> toJson() => [name, amt, bucket, mine, sp, wallet];
+  factory HRow.fromJson(List<dynamic> j) => HRow(
+    j[0] as String, (j[1] as num).toDouble(), j[2] as String,
+    j.length > 3 && j[3] != null ? (j[3] as num).toDouble() : null,
+    j.length > 4 && j[4] == true,
+    j.length > 5 && j[5] is String ? j[5] as String : 'Cash',
+  );
 }
 
 class HistDay {
@@ -71,14 +80,15 @@ const kIncomeCats = ['Allowance', 'Salary', 'Reimbursement', 'Freelance', 'Gift'
 const kDefaultTemplates = ['Food', 'Groceries', 'Transpo', 'Tambayan', 'Bills'];
 
 class Income {
-  String d; double a; String cat; String note;
-  Income(this.d, this.a, {this.cat = 'Cash top-up', this.note = ''});
-  List<dynamic> toJson() => [d, a, cat, note];
+  String d; double a; String cat; String note; String wallet;
+  Income(this.d, this.a, {this.cat = 'Cash top-up', this.note = '', this.wallet = 'Cash'});
+  List<dynamic> toJson() => [d, a, cat, note, wallet];
   factory Income.fromJson(List<dynamic> j) => Income(
     j[0] as String,
     (j[1] as num).toDouble(),
     cat: j.length > 2 && j[2] is String && (j[2] as String).isNotEmpty ? j[2] as String : 'Cash top-up',
     note: j.length > 3 && j[3] is String ? j[3] as String : '',
+    wallet: j.length > 4 && j[4] is String && (j[4] as String).isNotEmpty ? j[4] as String : 'Cash',
   );
 }
 
