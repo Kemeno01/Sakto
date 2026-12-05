@@ -50,9 +50,9 @@ void main() {
 
     await tester.tap(find.text('+₱500'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Save cash on hand'));
+    await tester.ensureVisible(find.text('Save budget'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save cash on hand'));
+    await tester.tap(find.text('Save budget'));
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
@@ -557,5 +557,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('All expenses'), findsOneWidget);
     expect(find.text('Sisig'), findsOneWidget);
+  });
+
+  test('Multiple wallets track independent balances and sync with total cash', () async {
+    await app.setProfile(id: 'local_test', name: 'Juan');
+    app.saveWallet('Cash', 500);
+    app.saveWallet('GCash', 1500);
+    expect(app.cash, 2000.0);
+
+    app.saveTag('Food', null);
+    app.addItem('Milk Tea', 150, 1, 'Food', checked: true, wallet: 'GCash');
+    app.addItem('Fishball', 50, 1, 'Food', checked: true, wallet: 'Cash');
+
+    expect(app.walletSpent('GCash'), 150.0);
+    expect(app.walletLeft('GCash'), 1350.0);
+    expect(app.walletSpent('Cash'), 50.0);
+    expect(app.walletLeft('Cash'), 450.0);
+    expect(app.left, 1800.0);
+
+    // Adding income directly to Maya updates Maya balance & total cash
+    app.addIncome(1000, cat: 'Freelance', wallet: 'Maya', addToCash: true);
+    expect(app.wallets['Maya'], 1000.0);
+    expect(app.cash, 3000.0);
+  });
+
+  testWidgets('Hide balances toggle masks Home amounts and PopScope steps back cleanly', (WidgetTester tester) async {
+    await app.setProfile(id: 'local_test', name: 'Juan');
+    app.saveCash(1000);
+    app.saveTag('Food', null);
+    app.addItem('Ramen', 300, 1, 'Food', checked: true);
+    app.go(0);
+
+    await tester.pumpWidget(const SpentApp());
+    await tester.pumpAndSettle();
+
+    // Remaining budget is visible on Home header
+    expect(find.textContaining('₱700.00 left'), findsOneWidget);
+
+    // Tapping privacy eye masks Home amounts while keeping fmt() unmasked
+    await tester.tap(find.byIcon(Icons.visibility_outlined));
+    await tester.pumpAndSettle();
+    expect(app.hideAmounts, isTrue);
+    expect(find.text('₱••••'), findsWidgets);
+    expect(fmt(300), '₱300.00');
+
+    // Reset privacy toggle for clean state
+    app.toggleHideAmounts();
+    await tester.pumpAndSettle();
+
+    // Navigating to Lists and invoking system back returns to Home instead of exiting
+    app.go(1);
+    await tester.pumpAndSettle();
+    expect(app.tab, 1);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(app.tab, 0);
   });
 }

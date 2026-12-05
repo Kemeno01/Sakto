@@ -31,6 +31,13 @@ String fmt(double n) {
   final w = s[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
   return '${n < 0 ? '−' : ''}₱$w.${s[1]}';
 }
+String fmtMask(double n) => app.hideAmounts ? '₱••••' : fmt(n);
+IconData walletIcon(String w) => switch (w) {
+  'GCash' => Icons.smartphone_rounded,
+  'Maya' => Icons.account_balance_wallet_outlined,
+  'Bank' => Icons.account_balance_outlined,
+  _ => Icons.payments_outlined,
+};
 String numStr(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 String two(int n) => n.toString().padLeft(2, '0');
 String dkey(DateTime d) => '${d.year}-${two(d.month)}-${two(d.day)}';
@@ -245,3 +252,28 @@ Widget softBtn(String t, VoidCallback f) => OutlinedButton(
     style: OutlinedButton.styleFrom(backgroundColor: kCard, foregroundColor: kMut, side: BorderSide(color: kLn), minimumSize: const Size(0, 36),
         padding: const EdgeInsets.symmetric(horizontal: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
     child: Text(t, style: ts(11, w: w6, c: kMut)));
+
+Widget walletPicker(String selected, ValueChanged<String> onSelect) => Row(children: [
+  for (var i = 0; i < kWallets.length; i++) ...[
+    if (i > 0) const SizedBox(width: 6),
+    Expanded(
+        child: InkWell(
+            onTap: () {
+              HapticFeedback.lightImpact();
+              onSelect(kWallets[i]);
+            },
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: selected == kWallets[i] ? kInk : kBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: selected == kWallets[i] ? kInk : kLn),
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(walletIcon(kWallets[i]), size: 15, color: selected == kWallets[i] ? kCard : kMut),
+                  const SizedBox(height: 2),
+                  Text(kWallets[i], style: ts(10, w: selected == kWallets[i] ? w7 : FontWeight.w500, c: selected == kWallets[i] ? kCard : kInk)),
+                ])))),
+  ],
+]);
