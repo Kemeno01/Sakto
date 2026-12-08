@@ -240,7 +240,7 @@ Sakto is built with care by a dedicated three-person team focused on making ever
     </td>
     <td align="center" valign="top" width="33%">
       <img src="https://img.shields.io/badge/QUALITY%20ASSURANCE-14683A?style=for-the-badge" alt="Quality Assurance" /><br/><br/>
-      <b>Myke Angelo Tosino</b><br/>
+      <b>Myk Angelo Tosino</b><br/>
       <sub>Quality Assurance (QA) &amp; Bug Testing</sub>
     </td>
   </tr>
